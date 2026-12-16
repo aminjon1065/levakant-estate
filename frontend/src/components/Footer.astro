@@ -43,12 +43,16 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
         <dt>Застройщик</dt>
         <dd>{SITE.developer}</dd>
       </div>
+      <div>
+        <dt>Для бизнеса</dt>
+        <dd><a href="/kommercia/">Коммерческие помещения</a></dd>
+      </div>
     </dl>
   </div>
   <div class="wrap ft__note">
     <p>Изображения — архитектурная визуализация, эскизный проект 2026. Площади — по планам проекта. Наличие квартир подтверждает отдел продаж.</p>
     <p>В 3D-сцене: улицы и контуры зданий — © участники <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a> (ODbL); пешеход — Cesium Man © Cesium (CC BY 4.0, изменён); машины — PSX Style Cars, GGBotNet (CC0).</p>
-    <p>© RETAN PLAZA</p>
+    <p class="ft__end"><a href="/privacy/">Политика конфиденциальности</a><span>© RETAN PLAZA</span></p>
   </div>
 </footer>
 
@@ -117,5 +121,14 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
   }
   .ft__note p:first-child {
     max-width: 70ch;
+  }
+  .ft__end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+  /* Тёмная страница того же цвета, что и подвал, — отделяем его линией */
+  :global(html.tone-dark) .ft {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
   }
 </style>

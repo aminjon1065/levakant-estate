@@ -1,0 +1,264 @@
+---
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import BottomBar from '../../components/BottomBar.astro';
+import { waLink } from '../../lib/site';
+
+// Заявка и список свободных лотов — только когда сайт собран с адресом сервера продаж; без него — WhatsApp
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+const wa = waLink('Здравствуйте! Интересует коммерческое помещение в Retan Plaza.');
+
+const title = 'Коммерческие помещения — Retan Plaza';
+const description = '1 647 м² под магазины и сервис на 1 этаже и нижнем уровне дома Retan Plaza в центре Леваканта.';
+---
+
+<Base title={title} description={description}>
+  <div class="wrap km">
+    <Header />
+
+    <main>
+      <div class="km__top">
+        <div>
+          <div class="eyebrow">Для бизнеса</div>
+          <h1 class="display km__h">Коммерческие помещения</h1>
+          <p class="km__p">1 647 м² под магазины и сервис — 1 этаж и нижний уровень.</p>
+        </div>
+        <div class="km__cta">
+          {
+            hasApi ? (
+              <>
+                <button class="btn btn--ink" type="button" data-lead="commercial" aria-haspopup="dialog">
+                  <span>Оставить заявку</span>
+                  <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+                </button>
+                <a class="btn btn--line" href={wa} rel="noopener">
+                  Написать в WhatsApp
+                </a>
+              </>
+            ) : (
+              <a class="btn btn--ink" href={wa} rel="noopener">
+                <span>Написать в WhatsApp</span>
+                <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+              </a>
+            )
+          }
+        </div>
+      </div>
+
+      <figure class="km__pic">
+        <img src="/img/hero-day.webp" width="1800" height="1272" alt="Первый этаж дома: витрины на главном фасаде, архитектурная визуализация" decoding="async" />
+      </figure>
+
+      {
+        hasApi && (
+          <section class="km__lots" aria-labelledby="km-lots-h" data-lots hidden>
+            <div class="eyebrow">Наличие</div>
+            <h2 class="display km__h2" id="km-lots-h">
+              Свободные помещения
+            </h2>
+            <ul class="km__list" role="list" data-list />
+            <p class="km__note">Площади — по планам проекта. Наличие и условия подтверждает отдел продаж.</p>
+          </section>
+        )
+      }
+    </main>
+  </div>
+
+  <Footer />
+  <BottomBar />
+</Base>
+
+{
+  hasApi && (
+    <script>
+      import { loadInventory } from '../../scripts/inventory';
+      import { lotRows, ON_REQUEST, type LotRow } from '../../scripts/kommercia-view';
+
+      const box = document.querySelector<HTMLElement>('[data-lots]');
+      const list = box?.querySelector<HTMLElement>('[data-list]');
+
+      function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') {
+        const n = document.createElement(tag);
+        n.className = cls;
+        if (text) n.textContent = text;
+        return n;
+      }
+
+      // Кнопка открывает общее окно заявки (обработчик [data-lead] в lead-form.ts — на документе, поэтому работает и для новых кнопок)
+      function card(row: LotRow): HTMLLIElement {
+        const li = el('li', 'card km__lot');
+        li.append(el('div', 'eyebrow km__lot-k', row.title));
+        const a = el('div', 'display km__lot-a', row.area.replace(/ м²$/, ''));
+        if (row.area.endsWith(' м²')) a.append(el('small', '', 'м²'));
+        const m = el('div', 'km__lot-m');
+        m.append(el('b', '', row.price === ON_REQUEST ? 'Цена по запросу' : row.price));
+        if (row.deal) m.append(el('span', '', row.deal[0].toUpperCase() + row.deal.slice(1)));
+        li.append(a, m);
+
+        const btn = el('button', 'btn btn--line km__lot-go');
+        btn.type = 'button';
+        btn.dataset.lead = 'commercial';
+        btn.dataset.unit = row.code;
+        btn.dataset.note = `${row.title} · ${row.area}`;
+        btn.setAttribute('aria-haspopup', 'dialog');
+        btn.setAttribute('aria-label', `Узнать подробнее: помещение ${row.title}`);
+        btn.append(el('span', '', 'Узнать подробнее'));
+        btn.insertAdjacentHTML('beforeend', '<svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>');
+        li.append(btn);
+        return li;
+      }
+
+      // Список — только по живым данным сервера; пока их нет или свободных лотов нет, на странице описание и заявка
+      if (box && list) {
+        loadInventory().then((inv) => {
+          if (!inv.live) return;
+          const rows = lotRows(inv);
+          if (!rows.length) return;
+          list.replaceChildren(...rows.map(card));
+          box.hidden = false;
+        });
+      }
+    </script>
+  )
+}
+
+<style>
+  .km {
+    padding-bottom: clamp(40px, 6vw, 80px);
+  }
+  .km__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px 40px;
+    margin-top: 28px;
+  }
+  .km__h {
+    margin-top: 8px;
+    font-size: clamp(28px, 3.3vw, 44px);
+  }
+  .km__p {
+    margin-top: 8px;
+    max-width: 60ch;
+    font-size: 17px;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .km__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* Фрагмент главного фасада: витрины первого этажа */
+  .km__pic {
+    position: relative;
+    margin-top: 28px;
+    aspect-ratio: 4 / 1;
+    overflow: hidden;
+    background: var(--paper);
+    border-top: 3px solid var(--copper);
+  }
+  .km__pic img {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    translate: -50% 0;
+  }
+
+  .km__lots {
+    padding-top: clamp(40px, 6vw, 72px);
+  }
+  .km__h2 {
+    margin-top: 10px;
+    font-size: clamp(30px, 3.4vw, 44px);
+  }
+  .km__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    gap: 16px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .km__list :global(.km__lot) {
+    display: flex;
+    flex-direction: column;
+    padding: 22px 24px 24px;
+  }
+  .km__list :global(.km__lot-k) {
+    color: var(--copper-dark);
+  }
+  .km__list :global(.km__lot-a) {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: clamp(34px, 3.4vw, 44px);
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .km__list :global(.km__lot-a small) {
+    font-size: 0.5em;
+  }
+  .km__list :global(.km__lot-m) {
+    margin: 14px 0 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .km__list :global(.km__lot-m b) {
+    display: block;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .km__list :global(.km__lot-m span) {
+    display: block;
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  /* Кнопки карточек одного ряда — на одной линии */
+  .km__list :global(.km__lot-go) {
+    width: 100%;
+    min-height: 48px;
+    margin-top: auto;
+    font-size: 14px;
+  }
+  .km__note {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 1099px) {
+    .km__pic {
+      aspect-ratio: 3 / 1;
+    }
+    .km__pic img {
+      width: 140%;
+    }
+  }
+  @media (max-width: 899px) {
+    .km__top {
+      margin-top: 12px;
+    }
+    .km__cta,
+    .km__cta .btn {
+      width: 100%;
+    }
+  }
+  @media (max-width: 599px) {
+    .km__pic {
+      margin-top: 20px;
+      aspect-ratio: 4 / 3;
+    }
+    .km__pic img {
+      width: 260%;
+    }
+  }
+</style>

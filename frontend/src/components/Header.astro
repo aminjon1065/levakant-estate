@@ -13,9 +13,11 @@ interface Props {
 const { tone = 'dark', step, steps = false } = Astro.props;
 const wa = waLink('Здравствуйте! Интересует квартира в Retan Plaza.');
 const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+// Меню есть и на внутренних страницах: разделы главной — через «/#…»
+const onCommerce = Astro.url.pathname === '/kommercia/';
 ---
 
-<header class:list={['hd', `hd--${tone}`, { 'hd--lead': hasApi }]}>
+<header class:list={['hd', `hd--${tone}`]}>
   <a class="hd__logo" href="/" aria-label="Retan Plaza — на главную">
     <svg aria-hidden="true" width="18" height="26" viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="1.5">
       <rect x="0.75" y="0.75" width="16.5" height="24.5"></rect>
@@ -40,9 +42,10 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
     ) : (
       <nav class="hd__nav" aria-label="Разделы">
         <a href="/etazh/">Квартиры</a>
-        <a href="#model">Дом в 3D</a>
-        <a href="#prices">Цены и рассрочка</a>
-        <a href="#contacts">Контакты</a>
+        <a href="/kommercia/" aria-current={onCommerce ? 'page' : undefined}>Коммерция</a>
+        <a href="/#model">Дом в 3D</a>
+        <a href="/#prices">Цены и рассрочка</a>
+        <a class="hd__opt" href="#contacts">Контакты</a>
       </nav>
     )
   }
@@ -131,7 +134,8 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
     font-size: 13px;
     letter-spacing: 0.08em;
   }
-  .hd__steps [aria-current='step'] {
+  .hd__steps [aria-current='step'],
+  .hd__nav [aria-current='page'] {
     border-bottom-color: var(--copper);
   }
   .hd--dark .hd__steps a:not([aria-current]),
@@ -192,10 +196,17 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
     color: var(--ink) !important;
   }
 
-  /* С кнопкой «Перезвоните мне» шапке тесно. Ширина шапки зависит от страницы (на главной она уже экрана),
-     поэтому смотрим на неё саму: сначала кнопка становится значком, затем прячется подпись «Семейный выбор» */
-  .hd--lead {
+  /* Меню из пяти пунктов, «Семейный выбор», с сервером продаж ещё «Перезвоните мне» — шапке тесно.
+     Ширина шапки зависит от страницы (на главной она уже экрана), поэтому смотрим на неё саму: сначала уходит
+     пункт «Контакты» (кнопки связи — рядом, подвал — внизу страницы), затем «Перезвоните мне» становится значком,
+     затем прячется подпись «Семейный выбор» */
+  .hd {
     container: hd / inline-size;
+  }
+  @container hd (max-width: 1219px) {
+    .hd__nav .hd__opt {
+      display: none;
+    }
   }
   @container hd (max-width: 1119px) {
     .hd__cb {
