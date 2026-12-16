@@ -24,6 +24,7 @@ it('sets demo rates and installment terms', function () {
     expect($rate('M', UnitType::Apartment))->toBe(6200)
         ->and($rate('9', UnitType::Apartment))->toBe(5800)
         ->and($rate('5', UnitType::Apartment))->toBe(5500)
+        ->and(collect(['2', '3', '4', '5', '6', '7', '8'])->map(fn ($k) => $rate($k, UnitType::Apartment))->unique()->values()->all())->toBe([5500])
         ->and($rate('1', UnitType::Commercial))->toBeNull()
         ->and($rate('1', UnitType::Apartment))->toBeNull()
         ->and($p->installment_down_min)->toBe(30)
