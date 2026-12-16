@@ -1,0 +1,91 @@
+import { LEAD_TITLES, buildPayload, leadWaText, submitLead } from '../../src/scripts/lead-form';
+
+const ctx = { type: 'booking', unitCode: '5-07', note: '2-комн., 5 этаж' } as const;
+
+it('returns the number only after 201', async () => {
+  const f = vi.fn().mockResolvedValue(new Response('{"number":123}', { status: 201 }));
+  expect(await submitLead('https://crm', {}, { fetchImpl: f })).toEqual({ ok: true, number: 123 });
+  expect(f.mock.calls[0][0]).toBe('https://crm/api/v1/leads');
+});
+it('passes field errors on 422 and fails on anything else', async () => {
+  const bad = vi.fn().mockResolvedValue(new Response('{"errors":{"phone":["Проверьте номер телефона"]}}', { status: 422 }));
+  expect(await submitLead('https://crm', {}, { fetchImpl: bad })).toEqual({ ok: false, fields: { phone: ['Проверьте номер телефона'] } });
+  const down = vi.fn().mockResolvedValue(new Response('', { status: 500 }));
+  expect(await submitLead('https://crm', {}, { fetchImpl: down })).toEqual({ ok: false });
+});
+it('gives up after the timeout', async () => {
+  const hang = vi.fn((_: string, o: RequestInit) => new Promise((_, rej) => o.signal!.addEventListener('abort', () => rej(new Error('abort')))));
+  expect(await submitLead('https://crm', {}, { fetchImpl: hang as any, timeoutMs: 20 })).toEqual({ ok: false });
+});
+it('builds the WhatsApp fallback text', () => {
+  expect(leadWaText(ctx, { name: 'Фарход', phone: '+992 93 123 45 67', comment: 'после 18:00' }))
+    .toBe('Здравствуйте! Забронировать: 2-комн., 5 этаж. Имя: Фарход, телефон: +992 93 123 45 67. после 18:00');
+});
+it('sends everything the server needs', () => {
+  const p = buildPayload(ctx, { name: 'Фарход', phone: '+992931234567', website: '' },
+    { utm: { utm_source: 'instagram' }, referrer: 'https://instagram.com/' }, { ym_uid: '1' }, '/kvartira/b6329/');
+  expect(p).toMatchObject({ type: 'booking', unit_code: '5-07', name: 'Фарход', phone: '+992931234567', utm_source: 'instagram',
+    referrer: 'https://instagram.com/', ym_uid: '1', page: '/kvartira/b6329/', consent: true, website: '' });
+});
+
+describe('submitLead never rejects', () => {
+  const reply = (body: string, status: number) => vi.fn().mockResolvedValue(new Response(body, { status }));
+  it.each([
+    ['network error', vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))],
+    ['fetch throws synchronously', vi.fn(() => { throw new Error('boom'); })],
+    ['429 throttled', reply('{"message":"Too Many Attempts."}', 429)],
+    ['201 with a non-JSON body', reply('<html>', 201)],
+    ['201 without a number', reply('{"id":5}', 201)],
+    ['422 without errors', reply('{"message":"x"}', 422)],
+    ['422 with a non-JSON body', reply('oops', 422)],
+    ['302 redirect page', reply('', 302)],
+  ])('%s → ok: false', async (_, f) => {
+    await expect(submitLead('https://crm', {}, { fetchImpl: f as any })).resolves.toEqual({ ok: false });
+  });
+  it('times out even if fetch ignores the abort signal', async () => {
+    const deaf = vi.fn(() => new Promise<Response>(() => {}));
+    expect(await submitLead('https://crm', {}, { fetchImpl: deaf, timeoutMs: 20 })).toEqual({ ok: false });
+  });
+  it('keeps only string messages from 422 errors', async () => {
+    const f = reply('{"errors":{"name":["Укажите имя",5],"x":"bad","phone":[]}}', 422);
+    expect(await submitLead('https://crm', {}, { fetchImpl: f })).toEqual({ ok: false, fields: { name: ['Укажите имя'] } });
+  });
+  it('posts JSON to the API without a trailing slash', async () => {
+    const f = vi.fn().mockResolvedValue(new Response('{"number":7}', { status: 201 }));
+    await submitLead('https://crm/', { type: 'callback' }, { fetchImpl: f });
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe('https://crm/api/v1/leads');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({ 'Content-Type': 'application/json', Accept: 'application/json' });
+    expect(JSON.parse(init.body)).toEqual({ type: 'callback' });
+  });
+});
+
+describe('buildPayload', () => {
+  const none = { utm: {}, referrer: '' };
+  it('sends the floor as a string, the layout and the visit time only for a visit', () => {
+    const visit = buildPayload({ type: 'visit', layout: 'b6329', floor: '5', note: 'x' }, { name: ' Фарход ', phone: '+992931234567', comment: '  ', visitAt: '2026-12-20T15:00' }, none, {}, '/');
+    expect(visit).toEqual({ type: 'visit', name: 'Фарход', phone: '+992931234567', layout: 'b6329', floor: '5', visit_at: '2026-12-20T15:00', page: '/', consent: true, website: '' });
+    const call = buildPayload({ type: 'callback' }, { name: 'А', phone: '+79161234567', comment: ' после 18:00 ', visitAt: '2026-12-20T15:00' }, none, {}, '/');
+    expect(call).not.toHaveProperty('visit_at');
+    expect(call.comment).toBe('после 18:00');
+  });
+  it('passes only known utm keys and the analytics ids', () => {
+    const p = buildPayload({ type: 'prices' }, { name: 'А', phone: '+79161234567' },
+      { utm: { utm_campaign: 'winter', foo: 'bar' }, referrer: '' }, { ym_uid: '1', ga_cid: '2.3' }, '/');
+    expect(p).toMatchObject({ utm_campaign: 'winter', ym_uid: '1', ga_cid: '2.3' });
+    expect(p).not.toHaveProperty('foo');
+    expect(p).not.toHaveProperty('referrer');
+  });
+});
+
+it('titles every lead type', () => {
+  expect(LEAD_TITLES).toEqual({
+    callback: 'Перезвоните мне',
+    visit: 'Записаться на показ',
+    booking: 'Забронировать',
+    prices: 'Прислать цены и планировки',
+    commercial: 'Коммерческое помещение',
+  });
+  expect(leadWaText({ type: 'callback' }, { name: 'А', phone: '+7 9161234567' })).toBe('Здравствуйте! Перезвоните мне. Имя: А, телефон: +7 9161234567.');
+});

@@ -4,7 +4,7 @@ import Header from '../components/Header.astro';
 import BottomBar from '../components/BottomBar.astro';
 import Footer from '../components/Footer.astro';
 import Model3D from '../components/Model3D.astro';
-import { SITE, INSTALLMENT } from '../lib/site';
+import { SITE, INSTALLMENT, waLink } from '../lib/site';
 import { layouts, layoutById, zones, FLOORS, HERO_BANDS, PLANS, planFrom, minPrice, monthly } from '../lib/data';
 import { fmt, area } from '../lib/format';
 import { PLAN_FLOORS, unitCode } from '../lib/units';
@@ -51,6 +51,9 @@ const why = [
   ['Двор и парковка', 'Детская площадка, газоны и деревья во дворе, парковка вдоль дома — по генплану.'],
   ['Мансардный уровень', 'Квартиры до 133,56 м² на верхнем уровне — с видом на город.'],
 ];
+
+// Форма «Прислать цены и планировки» — только когда сайт собран с адресом сервера продаж
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 
 const title = 'Retan Plaza — квартиры в новом доме в центре Леваканта';
 const description = `Квартиры от ${Math.round(minArea)} до ${Math.round(maxArea)} м² на улице Н. Абдуллоева. От ${fmt(minAll)} сомони, рассрочка без переплаты до ${maxMonths} месяцев.`;
@@ -190,6 +193,22 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
           </div>
         </div>
       </div>
+      {
+        hasApi && (
+          <div class="prices-cta rv">
+            <p>Пришлём цены свободных квартир, планировки и график рассрочки.</p>
+            <div class="prices-cta__b">
+              <button class="btn btn--ink" type="button" data-lead="prices" aria-haspopup="dialog">
+                <span>Прислать цены и планировки</span>
+                <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+              </button>
+              <a class="btn btn--line" href={waLink('Здравствуйте! Пришлите, пожалуйста, цены и планировки Retan Plaza.')} rel="noopener">
+                Написать в WhatsApp
+              </a>
+            </div>
+          </div>
+        )
+      }
     </section>
   </main>
 
@@ -851,5 +870,37 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
     margin-top: 4px;
     font-size: 15px;
     color: var(--ink-2);
+  }
+  .prices-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+    margin-top: 32px;
+    padding: 22px 24px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--copper);
+  }
+  .prices-cta p {
+    flex: 1 1 280px;
+    font-size: 17px;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+  .prices-cta__b {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  @media (max-width: 599px) {
+    .prices-cta {
+      padding: 18px;
+    }
+    .prices-cta__b,
+    .prices-cta__b .btn {
+      width: 100%;
+    }
   }
 </style>

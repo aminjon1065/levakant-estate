@@ -3,6 +3,7 @@ import '@fontsource-variable/oswald';
 import '@fontsource-variable/golos-text';
 import '../styles/global.css';
 import { SITE } from '../lib/site';
+import LeadModal from '../components/LeadModal.astro';
 
 interface Props {
   title: string;
@@ -15,6 +16,8 @@ interface Props {
 
 const { title, description, bar = true, tone = 'light' } = Astro.props;
 const dark = tone === 'dark';
+// Форма заявки — только когда сайт собран с адресом сервера продаж
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 ---
 
 <!doctype html>
@@ -33,6 +36,7 @@ const dark = tone === 'dark';
   </head>
   <body class:list={[{ 'has-bar': bar, 'tone-dark': dark }]}>
     <slot />
+    {hasApi && <LeadModal />}
     <script>
       // Блоки с классом rv плавно появляются, когда до них долистали
       const els = document.querySelectorAll('.rv');
