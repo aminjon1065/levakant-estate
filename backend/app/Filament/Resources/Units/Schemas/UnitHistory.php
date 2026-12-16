@@ -10,7 +10,7 @@ use Spatie\Activitylog\Models\Activity;
 
 class UnitHistory
 {
-    private const LABELS = [
+    public const LABELS = [
         'number' => 'Номер',
         'status' => 'Статус',
         'custom_price' => 'Своя цена',
@@ -89,7 +89,7 @@ class UnitHistory
         return $changes;
     }
 
-    private static function value(string $field, mixed $value): string
+    public static function value(string $field, mixed $value): string
     {
         return match ($field) {
             'price' => Money::format($value === null ? null : (int) $value),
