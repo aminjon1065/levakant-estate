@@ -8,10 +8,13 @@ use App\Enums\UnitType;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+use App\Services\Pricing\PriceCalculator;
 
 class Unit extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
 
     protected $guarded = [];
 
@@ -35,6 +38,21 @@ class Unit extends Model
             'custom_price' => 'integer',
             'price' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Unit $unit) {
+            $unit->price = app(PriceCalculator::class)->price($unit);
+        });
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['number', 'status', 'custom_price', 'price', 'price_area', 'terrace_area', 'area', 'deal_type', 'note'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
     }
 
     public function project(): BelongsTo

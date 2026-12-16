@@ -36,4 +36,22 @@ class UnitFactory extends Factory
             'status' => UnitStatus::Free,
         ];
     }
+
+    public function onFloor(string $key): static
+    {
+        return $this->state(function () use ($key) {
+            $project = Project::current();
+            $floor = Floor::where('project_id', $project->id)->where('key', $key)->firstOrFail();
+            $position = (int) Unit::where('floor_id', $floor->id)->max('position') + 1;
+            $code = sprintf('%s-%02d', $key, $position);
+
+            return [
+                'project_id' => $project->id,
+                'floor_id' => $floor->id,
+                'position' => $position,
+                'code' => $code,
+                'number' => $code,
+            ];
+        });
+    }
 }
