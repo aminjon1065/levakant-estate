@@ -45,7 +45,7 @@
         </div>
 
         <div style="overflow-x:auto;">
-            <div style="display:grid; gap:.375rem; min-width:max-content; grid-template-columns:8.5rem repeat({{ $columns }}, 6.5rem);">
+            <div style="display:grid; gap:.375rem; min-width:max-content; grid-template-columns:8.5rem repeat({{ $columns }}, 7.25rem);">
                 @foreach ($rows as $row)
                     <div class="text-sm font-medium" style="display:flex; align-items:center; position:sticky; left:0; z-index:1; padding-right:.5rem; background:inherit;">{{ $row['title'] }}</div>
                     @foreach ($row['cells'] as $cell)
@@ -55,7 +55,7 @@
                             <a href="{{ $cell['url'] }}" data-code="{{ $cell['code'] }}" data-dim="{{ $cell['dim'] ? 1 : 0 }}" data-custom="{{ $cell['custom'] ? 1 : 0 }}"
                                title="{{ $cell['status'] }}"
                                class="text-xs"
-                               style="display:block; min-width:6.5rem; padding:.375rem .5rem; border-radius:.5rem; text-decoration:none; color:inherit; border:1px solid var(--{{ $cell['color'] }}-500); background:color-mix(in oklab, var(--{{ $cell['color'] }}-500) 22%, transparent); opacity:{{ $cell['dim'] ? '.25' : '1' }};">
+                               style="display:block; min-width:7.25rem; padding:.375rem .5rem; border-radius:.5rem; text-decoration:none; color:inherit; border:1px solid var(--{{ $cell['color'] }}-500); background:color-mix(in oklab, var(--{{ $cell['color'] }}-500) 22%, transparent); opacity:{{ $cell['dim'] ? '.25' : '1' }};">
                                 <div class="font-semibold" style="display:flex; justify-content:space-between; gap:.25rem;">
                                     <span>{{ $cell['number'] }}</span>
                                     @if ($cell['custom'])

@@ -72,7 +72,7 @@ composer check-platform-reqs --no-dev   # все строки должны бы�
 
 ```bash
 composer install --no-dev --optimize-autoloader
-cp .env.example .env            # в .env поставьте APP_ENV=local и APP_DEBUG=true (шаблон рассчитан на сервер)
+cp .env.example .env            # шаблон уже боевой: APP_ENV=production, APP_DEBUG=false — не меняйте
 php artisan key:generate
 ```
 
