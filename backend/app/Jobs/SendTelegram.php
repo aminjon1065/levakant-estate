@@ -15,7 +15,7 @@ class SendTelegram implements ShouldQueue
     public int $tries = 6;
 
     /**
-     * @param  string  $recipient  group | directors | user:{id} | chat:{id}
+     * @param  string  $recipient  group | directors | user:{id} (нет чата — группа) | user-only:{id} (нет чата — не отправлять) | chat:{id}
      */
     public function __construct(public string $recipient, public string $html) {}
 
@@ -45,6 +45,17 @@ class SendTelegram implements ShouldQueue
             }
 
             $telegram->send($chats[0] ?? $telegram->groupChatId(), $this->html);
+
+            return;
+        }
+
+        if (str_starts_with($this->recipient, 'user-only:')) {
+            // Личные данные клиента: без чата у пользователя не отправляем никуда, в группу тоже.
+            $chat = User::find((int) substr($this->recipient, 10))?->telegram_chat_id;
+
+            if (filled($chat)) {
+                $telegram->send($chat, $this->html);
+            }
 
             return;
         }

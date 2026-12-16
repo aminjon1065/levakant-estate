@@ -46,7 +46,7 @@ class TelegramNotifier
             $this->queue('group', TelegramMessages::newLead($event->lead, $managerId !== null));
 
             if ($managerId !== null) {
-                $this->queue("user:{$managerId}", TelegramMessages::newLead($event->lead, false));
+                $this->queue("user-only:{$managerId}", TelegramMessages::newLead($event->lead, false));
             }
         });
     }
@@ -78,7 +78,19 @@ class TelegramNotifier
 
     public function onContactDue(ContactDue $event): void
     {
-        $this->safely(fn () => $this->queue($this->ownerOrGroup($event->client->manager_id), TelegramMessages::contactDue($event->client)));
+        $this->safely(function () use ($event) {
+            $client = $event->client;
+            $owner = $client->manager;
+
+            // Телефон чужого клиента в группу не попадает: полный номер только владельцу в личный чат.
+            if ($owner === null) {
+                $this->queue('group', TelegramMessages::contactDue($client, false));
+            } elseif (filled($owner->telegram_chat_id)) {
+                $this->queue("user-only:{$owner->id}", TelegramMessages::contactDue($client, false));
+            } else {
+                $this->queue('group', TelegramMessages::contactDue($client, true));
+            }
+        });
     }
 
     private function ownerOrGroup(?int $managerId): string

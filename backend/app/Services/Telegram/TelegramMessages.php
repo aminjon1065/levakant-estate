@@ -32,7 +32,8 @@ class TelegramMessages
 
         $lines[] = 'Имя: '.e($lead->name).' · '.e($phone);
 
-        if (filled($lead->comment)) {
+        // В группе комментарий чужого клиента не показываем: в нём бывают телефоны и личные данные.
+        if (! $maskPhone && filled($lead->comment)) {
             $lines[] = 'Комментарий: '.e($lead->comment);
         }
 
@@ -110,13 +111,13 @@ class TelegramMessages
         ]);
     }
 
-    public static function contactDue(Client $c): string
+    public static function contactDue(Client $c, bool $maskPhone = false): string
     {
         $phone = $c->primaryPhone();
 
         return implode("\n", array_filter([
             '⏰ Пора связаться: '.e($c->name),
-            $phone ? e(Phone::format($phone)) : null,
+            $phone ? e($maskPhone ? Phone::mask($phone) : Phone::format($phone)) : null,
             self::link("/admin/clients/{$c->id}"),
         ]));
     }

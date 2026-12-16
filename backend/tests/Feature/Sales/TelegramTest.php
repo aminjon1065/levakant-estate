@@ -3,6 +3,7 @@
 use App\Enums\DealKind;
 use App\Enums\DiscountType;
 use App\Enums\PaymentMethod;
+use App\Events\ContactDue;
 use App\Jobs\SendTelegram;
 use App\Models\Lead;
 use App\Models\Unit;
@@ -36,12 +37,12 @@ it('formats a new site lead like the spec', function () {
 it('hides the phone of an owned client in the group and tells the owner in full', function () {
     Queue::fake();
     $m = manager('Алишер');
-    $m->update(['telegram_chat_id' => '555']);
+    $m->forceFill(['telegram_chat_id' => '555'])->save();
     clientWith('+992931234567', $m);
     app(LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '931234567']);
     Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group'
         && str_contains($j->html, '+992 93 ••• •• 67') && str_contains($j->html, '→ ответственный: Алишер') && ! str_contains($j->html, '123 45 67'));
-    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === "user:{$m->id}" && str_contains($j->html, '+992 93 123 45 67'));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === "user-only:{$m->id}" && str_contains($j->html, '+992 93 123 45 67'));
 });
 
 it('keeps the lead when Telegram is down and lets the queue retry', function () {
@@ -100,4 +101,47 @@ it('sends to every director with a chat and to the group when there are none', f
     Http::assertSentCount(2);
     Http::assertSent(fn ($r) => $r['chat_id'] === '1' && $r['parse_mode'] === 'HTML' && $r['disable_web_page_preview'] === true);
     Http::assertSent(fn ($r) => $r['chat_id'] === '2');
+});
+
+it('shows the group only the masked lead of an owned client whose owner has no Telegram', function () {
+    Queue::fake();
+    $m = manager('Алишер');
+    clientWith('+992931234567', $m);
+    app(LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '931234567', 'comment' => 'мой второй номер 900 11 22 33']);
+    Queue::assertPushed(SendTelegram::class, 2);
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group'
+        && str_contains($j->html, '••• •• 67') && ! str_contains($j->html, '123 45 67') && ! str_contains($j->html, 'Комментарий') && ! str_contains($j->html, '900 11'));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === "user-only:{$m->id}"
+        && str_contains($j->html, '+992 93 123 45 67') && str_contains($j->html, 'Комментарий: мой второй номер'));
+    Queue::assertNotPushed(SendTelegram::class, fn ($j) => $j->recipient === "user:{$m->id}");
+});
+
+it('sends a user-only message to nobody when the user has no chat', function () {
+    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+    (new SendTelegram('user-only:'.manager()->id, 'x'))->handle(app(TelegramClient::class));
+    (new SendTelegram('user-only:999999', 'x'))->handle(app(TelegramClient::class));
+    Http::assertNothingSent();
+
+    $m = manager();
+    $m->forceFill(['telegram_chat_id' => '777'])->save();
+    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+    (new SendTelegram("user-only:{$m->id}", 'x'))->handle(app(TelegramClient::class));
+    Http::assertSent(fn ($r) => $r['chat_id'] === '777');
+});
+
+it('routes contact reminders without leaking the phone to the group', function () {
+    Queue::fake();
+    $withChat = manager('А');
+    $withChat->forceFill(['telegram_chat_id' => '555'])->save();
+    $noChat = manager('Б');
+
+    ContactDue::dispatch(clientWith('+992931234567', $withChat));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === "user-only:{$withChat->id}" && str_contains($j->html, '+992 93 123 45 67'));
+    Queue::assertNotPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group');
+
+    ContactDue::dispatch(clientWith('+992931234568', $noChat));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group' && str_contains($j->html, '••• •• 68') && ! str_contains($j->html, '123 45 68'));
+
+    ContactDue::dispatch(clientWith('+992931234569'));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group' && str_contains($j->html, '+992 93 123 45 69'));
 });
