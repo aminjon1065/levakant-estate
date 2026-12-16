@@ -9,6 +9,7 @@ use App\Exceptions\ActionRefused;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Client;
+use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\User;
 use App\Support\SalesAccess;
@@ -94,6 +95,23 @@ class LeadFunnel
         foreach ($leads as $lead) {
             if ($lead->status->isOpen()) {
                 $lead->update(['status' => LeadStatus::Booked]);
+            }
+        }
+    }
+
+    /**
+     * Вызывается внутри транзакции сделки, под блокировкой покупателей:
+     * у каждого покупателя открытые заявки и заявки «Бронь» становятся «Сделка».
+     */
+    public function onDealActive(Deal $deal): void
+    {
+        $clientIds = $deal->buyers()->orderBy('clients.id')->pluck('clients.id');
+        foreach ($clientIds as $clientId) {
+            $leads = Lead::where('client_id', $clientId)->lockForUpdate()->get();
+            foreach ($leads as $lead) {
+                if ($lead->status->isOpen() || $lead->status === LeadStatus::Booked) {
+                    $lead->update(['status' => LeadStatus::Deal]);
+                }
             }
         }
     }

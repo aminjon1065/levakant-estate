@@ -2,16 +2,22 @@
 
 namespace App\Filament\Resources\Activities;
 
+use App\Enums\ApprovalReason;
 use App\Enums\BookingStatus;
+use App\Enums\DealKind;
+use App\Enums\DealStatus;
 use App\Enums\DepositMethod;
+use App\Enums\DiscountType;
 use App\Enums\LeadStatus;
 use App\Enums\LeadType;
 use App\Enums\LostReason;
+use App\Enums\PaymentMethod;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
 use App\Filament\Resources\Units\Schemas\UnitHistory;
 use App\Models\Booking;
 use App\Models\Client;
+use App\Models\Deal;
 use App\Models\FloorRate;
 use App\Models\Lead;
 use App\Models\Project;
@@ -67,6 +73,36 @@ class ActivityPresenter
         'close_reason' => 'Причина закрытия',
     ];
 
+    private const DEAL_LABELS = [
+        'status' => 'Статус',
+        'kind' => 'Вид сделки',
+        'manager_id' => 'Менеджер',
+        'deal_date' => 'Дата сделки',
+        'area' => 'Площадь, м²',
+        'list_price' => 'Цена по прайсу',
+        'payment' => 'Способ оплаты',
+        'full_pay_discount' => 'Скидка при полной оплате, %',
+        'standard_discount' => 'Скидка за оплату сразу',
+        'discount_type' => 'Вид своей скидки',
+        'discount_value' => 'Размер своей скидки',
+        'own_discount' => 'Своя скидка',
+        'final_price' => 'Итоговая цена',
+        'deposit' => 'Задаток',
+        'down_payment' => 'Первый взнос',
+        'installment_months' => 'Срок рассрочки, мес.',
+        'lease_rate' => 'Ставка аренды в месяц',
+        'lease_from' => 'Аренда с',
+        'lease_to' => 'Аренда по',
+        'note' => 'Заметка',
+        'approval_reasons' => 'Причины согласования',
+        'decided_at' => 'Решение руководителя',
+        'decision_note' => 'Комментарий руководителя',
+        'ended_at' => 'Окончание',
+        'end_reason' => 'Причина окончания',
+    ];
+
+    private const DEAL_MONEY = ['list_price', 'standard_discount', 'own_discount', 'final_price', 'deposit', 'down_payment', 'lease_rate'];
+
     /** @return array<class-string, string> */
     public static function typeLabels(): array
     {
@@ -78,6 +114,7 @@ class ActivityPresenter
             Client::class => 'Клиент',
             Lead::class => 'Заявка',
             Booking::class => 'Бронь',
+            Deal::class => 'Сделка',
         ];
     }
 
@@ -113,6 +150,9 @@ class ActivityPresenter
         }
         if ($subject instanceof Booking) {
             return 'Бронь №'.$subject->id.', '.($subject->unit?->code ?? '—');
+        }
+        if ($subject instanceof Deal) {
+            return 'Сделка №'.$subject->id.', '.($subject->unit?->code ?? '—');
         }
         if ($subject instanceof Project) {
             return 'Условия рассрочки';
@@ -160,12 +200,13 @@ class ActivityPresenter
                 Client::class => self::CLIENT_LABELS[$field] ?? null,
                 Lead::class => self::LEAD_LABELS[$field] ?? null,
                 Booking::class => self::BOOKING_LABELS[$field] ?? null,
+                Deal::class => self::DEAL_LABELS[$field] ?? null,
                 default => null,
             };
             if ($label === null || ($skipStatus && $field === 'status') || ($skipExpires && $field === 'expires_at')) {
                 continue;
             }
-            if ($class === Booking::class && $value === null && ! array_key_exists($field, $old)) {
+            if (in_array($class, [Booking::class, Deal::class], true) && ($value === null || $value === []) && ! array_key_exists($field, $old)) {
                 continue;
             }
             $from = array_key_exists($field, $old) ? self::value($class, $field, $old[$field]) : '—';
@@ -204,19 +245,48 @@ class ActivityPresenter
                 'deposit_amount' => $value === null ? '—' : Money::format((int) $value),
                 default => self::plain($value, $field),
             },
+            Deal::class => self::dealValue($field, $value),
             default => self::plain($value),
         };
     }
 
     private static function plain(mixed $value, ?string $field = null): string
     {
-        if (in_array($field, ['next_contact_at', 'showing_at', 'expires_at'], true) && $value !== null && $value !== '') {
+        if (in_array($field, ['next_contact_at', 'showing_at', 'expires_at', 'decided_at', 'ended_at'], true) && $value !== null && $value !== '') {
             return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y H:i');
         }
-        if ($field === 'deposit_date' && $value !== null && $value !== '') {
+        if (in_array($field, ['deposit_date', 'deal_date', 'lease_from', 'lease_to'], true) && $value !== null && $value !== '') {
             return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y');
         }
         return $value === null || $value === '' ? '—' : (string) $value;
+    }
+
+    private static function dealValue(string $field, mixed $value): string
+    {
+        if (in_array($field, self::DEAL_MONEY, true)) {
+            return $value === null ? '—' : Money::format((int) $value);
+        }
+
+        return match ($field) {
+            'status' => DealStatus::tryFrom((string) $value)?->label() ?? '—',
+            'kind' => DealKind::tryFrom((string) $value)?->label() ?? '—',
+            'payment' => PaymentMethod::tryFrom((string) $value)?->label() ?? '—',
+            'discount_type' => DiscountType::tryFrom((string) $value)?->label() ?? '—',
+            'manager_id' => $value === null ? '—' : (User::find($value)?->name ?? '—'),
+            'area' => $value === null ? '—' : str_replace('.', ',', (string) $value),
+            'approval_reasons' => self::reasons($value),
+            default => self::plain($value, $field),
+        };
+    }
+
+    private static function reasons(mixed $value): string
+    {
+        $list = is_string($value) ? json_decode($value, true) : $value;
+        $labels = collect(is_array($list) ? $list : [])
+            ->map(fn ($reason) => ApprovalReason::tryFrom((string) $reason)?->label())
+            ->filter();
+
+        return $labels->isEmpty() ? '—' : $labels->implode(', ');
     }
 
     private static function projectValue(string $field, mixed $value): string

@@ -36,14 +36,16 @@ class UnitPolicy
     }
 
     /**
-     * Квартиры не удаляются. Лот — только руководителем и пока он свободен или снят с продажи.
-     * Этап 2 добавит условие «нет истории сделок».
+     * Квартиры не удаляются. Лот — только руководителем, пока он свободен или снят с продажи
+     * и у него нет истории: ни броней, ни сделок.
      */
     public function delete(User $user, Unit $unit): bool
     {
         return $user->isDirector()
             && $unit->type === UnitType::Commercial
-            && in_array($unit->status, [UnitStatus::Free, UnitStatus::Unavailable], true);
+            && in_array($unit->status, [UnitStatus::Free, UnitStatus::Unavailable], true)
+            && ! $unit->bookings()->exists()
+            && ! $unit->deals()->exists();
     }
 
     /** Массового удаления нет: оно обходит проверку по каждой записи. */

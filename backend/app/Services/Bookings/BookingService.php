@@ -3,6 +3,7 @@
 namespace App\Services\Bookings;
 
 use App\Enums\BookingStatus;
+use App\Enums\DealStatus;
 use App\Enums\DepositMethod;
 use App\Enums\Role;
 use App\Enums\UnitStatus;
@@ -114,6 +115,7 @@ class BookingService
 
         DB::transaction(function () use ($booking, $reason, $by) {
             [$unit, $fresh] = $this->lockActive($booking, $by, true);
+            $this->assertNoPendingDeal($fresh);
             $this->close($fresh, $unit, BookingStatus::Cancelled, $reason, $by, 'Бронь снята');
             $booking->setRawAttributes($fresh->getAttributes(), true);
         });
@@ -137,6 +139,7 @@ class BookingService
             }
 
             $fresh->setRelation('client', Client::whereKey($fresh->client_id)->lockForUpdate()->firstOrFail());
+            $this->assertNoPendingDeal($fresh);
             $this->close($fresh, $unit, BookingStatus::Expired, 'Бронь истекла', null, 'Бронь истекла');
             $booking->setRawAttributes($fresh->getAttributes(), true);
         });
@@ -181,6 +184,17 @@ class BookingService
         }
 
         return [$unit, $fresh];
+    }
+
+    /**
+     * Сделку из брони сначала одобряют или отклоняют. Обычное чтение — только после блокировки клиента:
+     * onBookingClosed полагается на то, что снимок транзакции сделан не раньше неё.
+     */
+    private function assertNoPendingDeal(Booking $booking): void
+    {
+        if ($booking->deals()->where('status', DealStatus::Pending->value)->exists()) {
+            throw new ActionRefused('Сначала решите сделку на согласовании.');
+        }
     }
 
     private function close(Booking $booking, Unit $unit, BookingStatus $status, string $reason, ?User $by, string $unitReason): void

@@ -77,4 +77,9 @@ class Unit extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
+    }
 }
