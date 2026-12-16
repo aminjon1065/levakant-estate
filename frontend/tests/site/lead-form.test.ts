@@ -1,4 +1,4 @@
-import { LEAD_TITLES, buildPayload, leadWaText, submitLead } from '../../src/scripts/lead-form';
+import { LEAD_TITLES, buildPayload, leadWaText, phoneError, submitLead } from '../../src/scripts/lead-form';
 
 const ctx = { type: 'booking', unitCode: '5-07', note: '2-комн., 5 этаж' } as const;
 
@@ -88,4 +88,14 @@ it('titles every lead type', () => {
     commercial: 'Коммерческое помещение',
   });
   expect(leadWaText({ type: 'callback' }, { name: 'А', phone: '+7 9161234567' })).toBe('Здравствуйте! Перезвоните мне. Имя: А, телефон: +7 9161234567.');
+});
+
+it('explains what is wrong with the phone', () => {
+  expect(phoneError('+992', '')).toBe('Укажите номер телефона');
+  expect(phoneError('+992', '93 123 45 67')).toBe('');
+  expect(phoneError('+992', '8931234567')).toBe('Проверьте номер: 9 цифр, например 93 123 45 67');
+  expect(phoneError('+992', '89161234567')).toBe('Похоже на номер России или Казахстана — выберите код +7');
+  expect(phoneError('+992', '79161234567')).toBe('Похоже на номер России или Казахстана — выберите код +7');
+  expect(phoneError('+7', '9161234567')).toBe('');
+  expect(phoneError('+7', '123')).toBe('Проверьте номер телефона');
 });

@@ -40,13 +40,16 @@ export function codeOf(input: string): string | null {
   return hit ? hit.code : null;
 }
 
-/** Номер для поля ввода: +992 — «93 123 45 67», остальные — только цифры. */
+/**
+ * Номер для поля ввода: +992 — «93 123 45 67», остальные — только цифры.
+ * Цифры не отбрасываются никогда: если для +992 их больше 9, они показываются подряд без маски —
+ * fullPhone такой номер не примет, и покупатель увидит подсказку, а не чужой номер.
+ */
 export function formatLocal(code: string, input: string): string {
   const cc = digitsOf(code);
   const d = local(cc, input);
-  if (cc !== TJ) return d;
-  const t = d.slice(0, 9);
-  return [t.slice(0, 2), t.slice(2, 5), t.slice(5, 7), t.slice(7, 9)].filter(Boolean).join(' ');
+  if (cc !== TJ || d.length > 9) return d;
+  return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
 }
 
 /** Полный номер «+992931234567» или null, если сервер его не примет. */

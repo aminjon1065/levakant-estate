@@ -132,6 +132,16 @@ function dushanbeNow(): string {
 /** «2026-12-20T15:00» → «20.12.2026 15:00». */
 const visitText = (v: string) => `${v.slice(8, 10)}.${v.slice(5, 7)}.${v.slice(0, 4)} ${v.slice(11, 16)}`;
 
+/** Что не так с номером в поле; пустая строка — номер годится. */
+export function phoneError(code: string, value: string): string {
+  if (!value.trim()) return 'Укажите номер телефона';
+  if (fullPhone(code, value)) return '';
+  if (code !== TJ) return 'Проверьте номер телефона';
+  const d = value.replace(/\D+/g, '');
+  // 11 цифр с 7 или 8 в начале — российский или казахский номер при выбранном +992
+  return d.length === 11 && /^[78]/.test(d) ? 'Похоже на номер России или Казахстана — выберите код +7' : 'Проверьте номер: 9 цифр, например 93 123 45 67';
+}
+
 function contextOf(el: HTMLElement): LeadContext {
   const d = el.dataset;
   const type = (d.lead && Object.prototype.hasOwnProperty.call(LEAD_TITLES, d.lead) ? d.lead : 'callback') as LeadType;
@@ -338,8 +348,8 @@ export function initLeadForms(api: string): void {
     const visitAt = sent.type === 'visit' ? visitIn.value : '';
     const errs: Record<string, string> = {};
     if (!name) errs.name = 'Укажите имя';
-    if (!phoneIn.value.trim()) errs.phone = 'Укажите номер телефона';
-    else if (!phone) errs.phone = code === TJ ? 'Проверьте номер: 9 цифр, например 93 123 45 67' : 'Проверьте номер телефона';
+    const phoneMsg = phoneError(code, phoneIn.value);
+    if (phoneMsg) errs.phone = phoneMsg;
     if (sent.type === 'visit') {
       if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(visitAt)) errs.visit_at = 'Выберите день и время показа';
       else if (visitAt.slice(0, 16) < dushanbeNow()) errs.visit_at = 'Выберите время позже текущего';
