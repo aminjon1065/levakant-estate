@@ -45,3 +45,26 @@ export function installmentTexts(inst: Inventory['installment']) {
 
 /** Строка наличия в «Семейном выборе». */
 export const familyLine = (free: number): string => (free > 0 ? `Свободно ${free}` : 'На этаже нет свободных');
+
+/** Минимальная цена среди всех свободных квартир (все этажи); null — нет данных сервера или свободных нет. */
+export function minFreeAll(inv: Inventory): number | null {
+  if (!inv.live) return null;
+  const prices = Object.values(inv.units)
+    .filter((u) => u.status === 'free' && u.price !== null)
+    .map((u) => u.price as number);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+/**
+ * Что показать в карточке «Семейного выбора». price === null — оставить цену из сборки.
+ * Свободных нет — самая низкая цена остаётся, приглушённой.
+ */
+export function familyItem(
+  live: boolean,
+  here: { free: number | null; minFreePrice: number | null },
+  lowest: number | null,
+): { price: number | null; muted: boolean; line: string | null } {
+  if (!live || here.free === null) return { price: null, muted: false, line: null };
+  const line = familyLine(here.free);
+  return here.free > 0 ? { price: here.minFreePrice, muted: false, line } : { price: lowest, muted: true, line };
+}

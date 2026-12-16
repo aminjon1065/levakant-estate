@@ -44,3 +44,20 @@ test('строка наличия в семейном выборе', () => {
   expect(familyLine(2)).toBe('Свободно 2');
   expect(familyLine(0)).toBe('На этаже нет свободных');
 });
+
+import { minFreeAll, familyItem } from '../../src/scripts/home-view';
+
+test('минимум по всем свободным квартирам', () => {
+  expect(minFreeAll(live)).toBe(250000);
+  expect(minFreeAll(fallbackInventory())).toBeNull();
+  const none = parseInventory({ installment: { down_min: 30, months: [6], full_pay_discount: 5 }, rates: { apartment: {} }, units: [{ code: '5-01', status: 'sold', price: 1 }] })!;
+  expect(minFreeAll(none)).toBeNull();
+});
+
+test('решение по карточке семейного выбора', () => {
+  expect(familyItem(false, { free: null, minFreePrice: null }, 1)).toEqual({ price: null, muted: false, line: null });
+  expect(familyItem(true, { free: 2, minFreePrice: 300 }, 100)).toEqual({ price: 300, muted: false, line: 'Свободно 2' });
+  expect(familyItem(true, { free: 0, minFreePrice: null }, 100)).toEqual({ price: 100, muted: true, line: 'На этаже нет свободных' });
+  expect(familyItem(true, { free: 0, minFreePrice: null }, null)).toEqual({ price: null, muted: true, line: 'На этаже нет свободных' });
+  expect(familyItem(true, { free: 3, minFreePrice: null }, 100)).toEqual({ price: null, muted: false, line: 'Свободно 3' });
+});

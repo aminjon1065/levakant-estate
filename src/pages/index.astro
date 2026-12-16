@@ -117,7 +117,7 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
             <a class="hero__link" href="#model">Дом в 3D</a>
           </div>
           <dl class="hero__facts">
-            <div><dt class="num">от {fmt(minAll)}</dt><dd>сомони</dd></div>
+            <div><dt class="num" data-live="minAll">от {fmt(minAll)}</dt><dd>сомони</dd></div>
             <div><dt class="num">0%</dt><dd data-live="heroMonths">рассрочка до {maxMonths} мес.</dd></div>
             <div><dt class="num">{SITE.handover}</dt><dd>сдача дома</dd></div>
           </dl>
@@ -201,7 +201,7 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
   import { page, fmt } from '../scripts/common';
   import { loadInventory, floorStats } from '../scripts/inventory';
   import { installmentFor } from '../scripts/etazh-view';
-  import { floorTag, freeFromByRooms, installmentTexts } from '../scripts/home-view';
+  import { floorTag, freeFromByRooms, installmentTexts, minFreeAll } from '../scripts/home-view';
 
   const hero = document.querySelector<HTMLElement>('[data-hero]');
   if (hero) {
@@ -260,10 +260,15 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
         }
       });
 
+      // Цена в шапке — самая низкая из свободных; свободных нет — остаётся текст сборки
+      const lowest = minFreeAll(inv);
+      const head = document.querySelector<HTMLElement>('[data-live="minAll"]');
+      if (head && lowest !== null) head.textContent = `от ${fmt(lowest)}`;
+
       const texts = installmentTexts(inv.installment);
       if (texts) {
         document.querySelectorAll<HTMLElement>('[data-live]').forEach((n) => {
-          const t = texts[n.dataset.live as keyof typeof texts];
+          const t = (texts as Record<string, string>)[n.dataset.live || ''];
           if (t) n.textContent = t;
         });
       }

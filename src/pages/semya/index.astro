@@ -73,7 +73,7 @@ const description = 'Список понравившихся квартир с �
   import { BASE, page, param, fmt, favs, setFavs } from '../../scripts/common';
   import { fallbackInventory, loadInventory, layoutOnFloor, type Inventory } from '../../scripts/inventory';
   import { installmentFor } from '../../scripts/etazh-view';
-  import { familyLine } from '../../scripts/home-view';
+  import { familyItem } from '../../scripts/home-view';
 
   type Cat = {
     layouts: Record<string, { kind: string; area: string; total: number; side: string; ar: number }>;
@@ -111,8 +111,35 @@ const description = 'Список понравившихся квартир с �
       return n;
     }
 
+    type Cell = { id: string; floor: string; price: number; p: HTMLElement; pb: HTMLElement; ps: HTMLElement; av: HTMLElement | null };
+    let cells: Cell[] = [];
+
+    // Цена и наличие обновляются на месте — список и картинки не пересоздаются
+    function paintLive() {
+      cells.forEach((c) => {
+        const here = inv.live ? layoutOnFloor(inv, c.id, c.floor) : null;
+        const lowest = inv.live ? layoutOnFloor({ ...inv, live: false }, c.id, c.floor).minFreePrice : null;
+        const v = familyItem(inv.live, here ?? { free: null, minFreePrice: null }, lowest);
+        const plan = v.price === null ? null : installmentFor(v.price, inv.installment);
+        if (plan && v.price !== null) {
+          c.pb.textContent = `${fmt(v.price)} сомони`;
+          c.ps.textContent = `${fmt(plan.monthly)} в месяц в рассрочку`;
+        } else {
+          c.pb.textContent = `${fmt(c.price)} сомони`;
+          c.ps.textContent = `${fmt((c.price * 0.7) / 24)} в месяц в рассрочку`;
+        }
+        c.p.classList.toggle('is-off', v.muted);
+        if (c.av) {
+          c.av.textContent = v.line ?? '';
+          c.av.classList.toggle('is-off', v.muted);
+        }
+      });
+      note.hidden = !(keys.length > 0 && !inv.live && (!waitLive || settled));
+    }
+
     function render() {
       list.textContent = '';
+      cells = [];
       keys.forEach((key) => {
         const [id, floor] = key.split('@');
         const l = cat.layouts[id];
@@ -135,19 +162,15 @@ const description = 'Список понравившихся квартир с �
         const a = el('div', 'display fm__a', l.area);
         a.append(el('small', '', 'м²'));
         body.append(a, el('div', 'fm__m', l.side));
-        // Живые данные: свободные с актуальной ценой; свободных нет — самая низкая цена остаётся, приглушённой
-        const here = inv.live ? layoutOnFloor(inv, id, floor) : null;
-        const lowest = inv.live ? layoutOnFloor({ ...inv, live: false }, id, floor).minFreePrice : null;
-        const shown = here && here.free ? here.minFreePrice : lowest;
-        const plan = shown !== null && shown !== undefined ? installmentFor(shown, inv.installment) : null;
-        const p = el('div', plan && here && !here.free ? 'fm__price is-off' : 'fm__price');
-        if (plan && shown !== null) {
-          p.append(el('b', '', `${fmt(shown)} сомони`), el('span', '', `${fmt(plan.monthly)} в месяц в рассрочку`));
-        } else {
-          p.append(el('b', '', `${fmt(price)} сомони`), el('span', '', `${fmt((price * 0.7) / 24)} в месяц в рассрочку`));
-        }
+        const p = el('div', 'fm__price');
+        const pb = el('b');
+        const ps = el('span');
+        p.append(pb, ps);
         body.append(p);
-        if (here) body.append(el('div', here.free ? 'fm__avail' : 'fm__avail is-off', familyLine(here.free ?? 0)));
+        // С адресом сервера строка наличия есть сразу (пустая, высота занята) — при ответе только заполняется
+        const av = waitLive ? el('div', 'fm__avail') : null;
+        if (av) body.append(av);
+        cells.push({ id, floor, price, p, pb, ps, av });
 
         const act = el('div', 'fm__btns');
         const open = el('a', 'btn btn--ink', 'Открыть квартиру');
@@ -173,7 +196,7 @@ const description = 'Список понравившихся квартир с �
       $('[data-actions]').hidden = !has;
       $('[data-total]').hidden = !has;
       $('[data-shared]').hidden = !(shared && has);
-      note.hidden = !(has && !inv.live && (!waitLive || settled));
+      paintLive();
       $('[data-count]').textContent = `В списке: ${keys.length}. Цены и наличие подтверждает отдел продаж.`;
       if (has) {
         const text = `Посмотри квартиры в Retan Plaza, которые мне понравились: ${shareLink()}`;
@@ -211,7 +234,7 @@ const description = 'Список понравившихся квартир с �
     loadInventory().then((live) => {
       inv = live;
       settled = true;
-      render();
+      paintLive();
     });
   }
 </script>
@@ -341,6 +364,7 @@ const description = 'Список понравившихся квартир с �
     color: var(--muted);
   }
   .fm__list :global(.fm__avail) {
+    min-height: 21px;
     margin-top: 8px;
     font-size: 14px;
     font-weight: 600;
