@@ -1,0 +1,51 @@
+<template>
+  <style>
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-cyrillic.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-latin.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-cyrillic.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-latin.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      #root { position: absolute; inset: 0; font-family: "RP Golos", sans-serif; color: #F7F7F5; }
+      .h-layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+      .h-d { font-family: "RP Oswald", sans-serif; font-weight: 600; text-transform: uppercase; line-height: 1; }
+      .h-k { font-family: "RP Golos", sans-serif; font-weight: 600; font-size: 31px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; }
+      .h-cu { color: #EDB582; }
+      .h-sh { text-shadow: 0 3px 26px rgba(15, 27, 40, 0.6); }
+      .h-col { position: absolute; left: 0; width: 1080px; text-align: center; }
+      .h-rule { width: 200px; height: 6px; background: #C07A3E; margin: 0 auto; }
+      .h-glow { position: absolute; background: radial-gradient(closest-side, rgba(192, 122, 62, 0.75), rgba(192, 122, 62, 0)); }
+      .h-dgw { display: inline-block; width: 0.56em; height: var(--cell); overflow: hidden; vertical-align: top; }
+      .h-dgs { display: block; }
+      .h-dgs span { display: block; height: var(--cell); line-height: var(--cell); text-align: center; }
+      .h-cm { display: inline-block; width: 0.26em; height: var(--cell); line-height: var(--cell); text-align: center; vertical-align: top; }
+      .h-sp { display: inline-block; width: 0.2em; }
+      #h-sc { background: linear-gradient(180deg, rgba(15,27,40,0.9) 0%, rgba(15,27,40,0.78) 30%, rgba(15,27,40,0) 47%); }
+      #h-1, #h-2 { font-size: 124px; }
+      #h-2 { margin-top: 18px; font-size: 126px; }
+      #h-2s { display: inline-block; }
+      #h-3 { margin-top: 44px; font-size: 42px; letter-spacing: 0.24em; padding-left: 0.24em; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1080" data-height="1920">
+    <div id="h-sc" class="h-layer" data-layout-ignore></div>
+    <div id="h-out" class="h-col h-sh" style="top:324px">
+      <div id="h-1" class="h-d">СТРОИМ ДОМ</div>
+      <div id="h-2" class="h-d">ЗА <span id="h-2s" class="h-cu">6 СЕКУНД</span></div>
+      <div id="h-3" class="h-k">ЗАСЕКАЙТЕ</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const B = [0.0, 0.4992, 0.9985, 1.5093, 2.0085, 2.5077, 3.007, 3.5062, 4.0054, 4.5047, 5.0039, 5.5031, 6.0024, 6.5016, 7.0008, 7.5, 7.9993, 8.4985, 8.9977, 9.497, 9.9962, 10.4954, 11.0063, 11.5055, 12.0047, 12.5039, 13.0032, 13.5024, 14.0016, 14.5009, 15.0001, 15.4993, 15.9985, 16.4978, 16.997, 17.4962, 17.9955, 18.5063, 18.9939, 19.4931, 20.004, 20.5032, 21.0024, 21.5017, 22.0009];   // доли трека, секунды ролика
+      const E = [0.265, 0.233, 0.468, 0.387, 0.413, 0.381, 0.4, 0.303, 0.286, 0.266, 0.571, 0.473, 0.454, 0.458, 0.374, 0.294, 0.261, 0.234, 0.453, 0.411, 0.391, 0.383, 0.417, 0.318, 0.31, 0.26, 1.0, 0.951, 0.817, 0.907, 0.829, 0.898, 0.784, 0.743, 0.87, 0.878, 0.82, 0.841, 0.807, 0.889, 0.83, 0.803, 0.759, 1.0, 0.862];   // бас на каждой доле, 0..1
+      const beatLen = B[1] - B[0];
+      // заявка целиком стоит с кадра 0 (это и обложка); beat-grid: толчок на «6 секунд» — доля 1 (0.4992 с), «Засекайте» — доля 2 (0.9985 с)
+      tl.fromTo("#h-1", { scale: 1.05 }, { scale: 1, duration: 0.35, ease: "expo.out" }, 0);
+      tl.fromTo("#h-2s", { scale: 1.13 }, { scale: 1, duration: 0.3, ease: "expo.out", transformOrigin: "0% 60%", immediateRender: false }, B[1]);
+      tl.fromTo("#h-3", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, B[2]);
+      tl.fromTo("#h-out", { opacity: 1, y: 0 }, { opacity: 0, y: -46, duration: 0.12, ease: "power3.in" }, B[3] - 0.13);
+      tl.set({}, {}, 1.51);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retan Plaza — композиция ролика /brag</title>
+<!--
+  Кадр ролика — эта страница в окне 390 × 694 (масштаб 1080/390), то есть 1080 × 1920 (нижние 2 px обрезаются).
+  Внутри — настоящие страницы сайта (iframe с того же адреса), поверх — подписи и касания.
+  Кадр — функция номера кадра: B.seek(f). Листать можно только вперёд (события касаний срабатывают по порядку).
+-->
+<style>
+  @font-face { font-family: Oswald; src: url(/assets/oswald-latin-wght-normal.CzS3kehr.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2191, U+2193; }
+  @font-face { font-family: Oswald; src: url(/assets/oswald-cyrillic-wght-normal.C8sJyxwB.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: Oswald; src: url(/assets/oswald-cyrillic-ext-wght-normal.DLWmRmaW.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-latin-wght-normal.BS5oQT7X.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-cyrillic-wght-normal.mKek_fSS.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-cyrillic-ext-wght-normal.hICkpzq7.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F; }
+  :root { --ink: #0F1B28; --stone: #ECEDEA; --paper: #F7F7F5; --copper: #C07A3E; }
+  html, body { margin: 0; background: var(--ink); overflow: hidden; }
+  #stage { position: relative; width: 390px; height: 694px; overflow: hidden; background: var(--ink); }
+  .pg { position: absolute; left: 0; top: 0; width: 390px; height: 694px; border: 0; visibility: hidden; background: var(--stone); will-change: transform; }
+  .shade { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
+
+  /* подпись шага: тёмная полоса сверху, текст — в безопасной зоне (ниже 250 px кадра) */
+  #bar { position: absolute; left: 0; top: 0; width: 390px; height: 132px; background: var(--ink); border-bottom: 2px solid var(--copper); box-sizing: border-box; transform: translateY(-140px); }
+  #bar .row { position: absolute; left: 22px; right: 22px; bottom: 13px; display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+  #bar .n { font: 300 30px/1 Oswald; color: var(--copper); letter-spacing: 0.02em; }
+  #bar .t { font: 500 21px/1.1 Oswald; color: #fff; text-transform: uppercase; letter-spacing: 0.035em; }
+
+  /* касание */
+  #dot { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); box-shadow: 0 0 0 1.5px rgba(15, 27, 40, 0.55), 0 3px 10px rgba(15, 27, 40, 0.35); opacity: 0; }
+  #ring { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--copper); box-sizing: border-box; opacity: 0; }
+
+  /* финал */
+  #outro { position: absolute; inset: 0; opacity: 0; visibility: hidden; background: var(--ink); color: #fff; text-align: center; overflow: hidden; }
+  #outro .bg { position: absolute; left: 50%; top: 0; height: 100%; width: auto; transform-origin: 50% 40%; filter: blur(7px) brightness(0.36) saturate(0.85); }
+  #outro .in { position: absolute; left: 0; right: 0; top: 150px; }
+  #outro .w { font: 300 62px/1 Oswald; letter-spacing: 0.30em; margin-right: -0.30em; }
+  #outro .p { font: 400 17px/1 Oswald; letter-spacing: 0.62em; margin: 8px -0.62em 0 0; color: #e9e4dc; }
+  #outro .l { width: 34px; height: 2px; background: var(--copper); margin: 26px auto 24px; }
+  #outro .h { font: 400 15px/1.35 Golos; color: #dfe3e6; }
+  #outro .pr { font: 500 30px/1 Oswald; text-transform: uppercase; letter-spacing: 0.02em; margin-top: 26px; }
+  #outro .s { font: 400 14px/1.4 Golos; color: #c9d0d6; margin-top: 8px; }
+  #outro .ph { font: 500 31px/1 Oswald; letter-spacing: 0.03em; margin-top: 30px; }
+  #outro .ad { font: 400 13.5px/1.4 Golos; color: #c9d0d6; margin-top: 22px; }
+  #outro .in > * { opacity: 0; }
+</style>
+
+<div id="stage">
+  <iframe class="pg" id="fi" src="/index.html" title="Главная"></iframe>
+  <iframe class="pg" id="fe" src="/etazh/index.html#f=5" title="План этажа"></iframe>
+  <iframe class="pg" id="fk" src="/kvartira/b8029/index.html" title="Квартира"></iframe>
+  <div class="shade" id="shade"></div>
+  <div id="bar"><div class="row"><span class="n" id="bn"></span><span class="t" id="bt"></span></div></div>
+  <div id="outro">
+    <img class="bg" src="/img/hero-night.webp" alt="">
+    <div class="in">
+      <div class="w">RETAN</div>
+      <div class="p">PLAZA</div>
+      <div class="l"></div>
+      <div class="h">Квартиры в новом доме<br>в центре Леваканта</div>
+      <div class="pr">от 193 160 сомони</div>
+      <div class="s">рассрочка 0% до 24 месяцев<br>первый взнос от 30%</div>
+      <div class="ph">+992 93 578 5555</div>
+      <div class="s">звонок · WhatsApp</div>
+      <div class="ad">ул. Н. Абдуллоева, Левакант</div>
+    </div>
+  </div>
+  <div id="ring"></div>
+  <div id="dot"></div>
+</div>
+
+<script src="comp.js"></script>
+</html>

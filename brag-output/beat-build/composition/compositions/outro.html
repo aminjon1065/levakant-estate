@@ -1,0 +1,65 @@
+<template>
+  <style>
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-cyrillic.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-latin.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-cyrillic.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-latin.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      #root { position: absolute; inset: 0; font-family: "RP Golos", sans-serif; color: #F7F7F5; }
+      .o-layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+      .o-d { font-family: "RP Oswald", sans-serif; font-weight: 600; text-transform: uppercase; line-height: 1; }
+      .o-k { font-family: "RP Golos", sans-serif; font-weight: 600; font-size: 31px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; }
+      .o-cu { color: #EDB582; }
+      .o-sh { text-shadow: 0 3px 26px rgba(15, 27, 40, 0.6); }
+      .o-col { position: absolute; left: 0; width: 1080px; text-align: center; }
+      .o-rule { width: 200px; height: 6px; background: #C07A3E; margin: 0 auto; }
+      .o-glow { position: absolute; background: radial-gradient(closest-side, rgba(192, 122, 62, 0.75), rgba(192, 122, 62, 0)); }
+      .o-dgw { display: inline-block; width: 0.56em; height: var(--cell); overflow: hidden; vertical-align: top; }
+      .o-dgs { display: block; }
+      .o-dgs span { display: block; height: var(--cell); line-height: var(--cell); text-align: center; }
+      .o-cm { display: inline-block; width: 0.26em; height: var(--cell); line-height: var(--cell); text-align: center; vertical-align: top; }
+      .o-sp { display: inline-block; width: 0.2em; }
+      #o-sc { background: linear-gradient(180deg, rgba(15,27,40,0.93) 0%, rgba(15,27,40,0.88) 38%, rgba(15,27,40,0.5) 49%, rgba(15,27,40,0) 60%); }
+      #o-glow { left: 140px; top: 150px; width: 800px; height: 420px; }
+      #o-name { font-size: 92px; letter-spacing: 0.18em; padding-left: 0.18em; white-space: nowrap; }
+      .o-j { font-size: 52px; }
+      #o-j1 { margin-top: 34px; }
+      #o-j2 { margin-top: 14px; color: #EDB582; }
+      #o-ph { font-size: 88px; margin-top: 42px; white-space: nowrap; }
+      #o-ad { font-family: "RP Golos", sans-serif; font-weight: 500; font-size: 38px; margin-top: 14px; }
+      #o-fine { font-family: "RP Golos", sans-serif; font-weight: 500; font-size: 28px; margin-top: 18px; color: rgba(247, 247, 245, 0.9); }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1080" data-height="1920">
+    <div id="o-sc" class="o-layer" data-layout-ignore></div>
+    <div id="o-glow" class="o-glow" data-layout-ignore></div>
+    <div class="o-col o-sh" style="top:314px">
+      <div id="o-name" class="o-d">RETAN PLAZA</div>
+      <div id="o-rule" class="o-rule" style="margin-top:30px" data-layout-ignore></div>
+      <div id="o-j1" class="o-d o-j">В РОЛИКЕ — 6 СЕКУНД.</div>
+      <div id="o-j2" class="o-d o-j">В ЖИЗНИ — IV КВАРТАЛ 2028.</div>
+      <div id="o-ph" class="o-d">+992 93 578 5555</div>
+      <div id="o-ad">Левакант, ул. Н. Абдуллоева</div>
+      <div id="o-fine">Изображения дома и интерьеров — визуализация</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const B = [0.0, 0.4992, 0.9985, 1.5093, 2.0085, 2.5077, 3.007, 3.5062, 4.0054, 4.5047, 5.0039, 5.5031, 6.0024, 6.5016, 7.0008, 7.5, 7.9993, 8.4985, 8.9977, 9.497, 9.9962, 10.4954, 11.0063, 11.5055, 12.0047, 12.5039, 13.0032, 13.5024, 14.0016, 14.5009, 15.0001, 15.4993, 15.9985, 16.4978, 16.997, 17.4962, 17.9955, 18.5063, 18.9939, 19.4931, 20.004, 20.5032, 21.0024, 21.5017, 22.0009];   // доли трека, секунды ролика
+      const E = [0.265, 0.233, 0.468, 0.387, 0.413, 0.381, 0.4, 0.303, 0.286, 0.266, 0.571, 0.473, 0.454, 0.458, 0.374, 0.294, 0.261, 0.234, 0.453, 0.411, 0.391, 0.383, 0.417, 0.318, 0.31, 0.26, 1.0, 0.951, 0.817, 0.907, 0.829, 0.898, 0.784, 0.743, 0.87, 0.878, 0.82, 0.841, 0.807, 0.889, 0.83, 0.803, 0.759, 1.0, 0.862];   // бас на каждой доле, 0..1
+      const beatLen = B[1] - B[0];
+      const S = 19.004;
+      // beat-locked: 19.00 с (сильная доля 18.9939 с); beat-grid: «В жизни…» на 19.4931 с, телефон и адрес на 20.004 с
+      tl.fromTo("#o-name", { scale: 1.06 }, { scale: 1, duration: 0.4, ease: "expo.out" }, 0);
+      tl.fromTo("#o-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "expo.out" }, 0.1);
+      tl.fromTo("#o-j1", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.1);
+      tl.fromTo("#o-j2", { opacity: 0, scale: 1.14 }, { opacity: 1, scale: 1, duration: 0.16, ease: "power4.out" }, B[39] - S);
+      tl.fromTo("#o-ph", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.2, ease: "power4.out" }, B[40] - S - 0.06);
+      tl.fromTo("#o-ad", { opacity: 0 }, { opacity: 1, duration: 0.16, ease: "power2.out" }, B[40] - S - 0.06);
+      tl.fromTo("#o-fine", { opacity: 0 }, { opacity: 1, duration: 0.16, ease: "power2.out" }, B[40] - S - 0.06);
+      for (let i = 38; i < 43; i++) tl.fromTo("#o-glow", { opacity: 0.12 + 0.6 * E[i] }, { opacity: 0.12, duration: beatLen * 0.92, ease: "power2.out", immediateRender: false }, B[i] - 19);   // свечение «дышит» от баса
+      tl.set({}, {}, 3);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["outro"] = tl;
+    })();
+  </script>
+</template>

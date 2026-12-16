@@ -1,0 +1,192 @@
+---
+import { waLink } from '../lib/site';
+
+interface Props {
+  /** light — белый текст поверх неба; dark — тёмный текст на светлой странице. */
+  tone?: 'light' | 'dark';
+  /** Шаг выбора: 1 — дом, 2 — этаж, 3 — квартира. Без шага показываются разделы главной. */
+  step?: 1 | 2 | 3;
+  /** Показать шаги без отметки текущего — для страниц вне цепочки выбора. */
+  steps?: boolean;
+}
+
+const { tone = 'dark', step, steps = false } = Astro.props;
+const wa = waLink('Здравствуйте! Интересует квартира в Retan Plaza.');
+---
+
+<header class:list={['hd', `hd--${tone}`]}>
+  <a class="hd__logo" href="/" aria-label="Retan Plaza — на главную">
+    <svg aria-hidden="true" width="18" height="26" viewBox="0 0 18 26" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="0.75" y="0.75" width="16.5" height="24.5"></rect>
+      <path d="M6.5 0.75v24.5M11.5 0.75v24.5"></path>
+    </svg>
+    <span>RETAN PLAZA</span>
+  </a>
+
+  {
+    step || steps ? (
+      <nav class="hd__steps" aria-label="Шаги выбора">
+        <a href="/" aria-current={step === 1 ? 'step' : undefined}><span class="num">01</span>Дом</a>
+        <span class="hd__dash" aria-hidden="true" />
+        <a href="/etazh/" aria-current={step === 2 ? 'step' : undefined}><span class="num">02</span>Этаж</a>
+        <span class="hd__dash" aria-hidden="true" />
+        {step === 3 ? (
+          <span class="hd__step" aria-current="step"><span class="num">03</span>Квартира</span>
+        ) : (
+          <span class="hd__step hd__step--off"><span class="num">03</span>Квартира</span>
+        )}
+      </nav>
+    ) : (
+      <nav class="hd__nav" aria-label="Разделы">
+        <a href="/etazh/">Квартиры</a>
+        <a href="#model">Дом в 3D</a>
+        <a href="#prices">Цены и рассрочка</a>
+        <a href="#contacts">Контакты</a>
+      </nav>
+    )
+  }
+
+  <div class="hd__act">
+    <a class="hd__fav" href="/semya/">
+      <svg class="ico" aria-hidden="true" viewBox="0 0 20 20" style="width:18px;height:18px"><path d="M10 17s-6.5-3.9-6.5-8.6A3.6 3.6 0 0 1 10 6a3.6 3.6 0 0 1 6.5 2.4C16.5 13.1 10 17 10 17z"></path></svg>
+      <span class="hd__fav-t">Семейный выбор</span>
+      <span class="num" data-fav-count>0</span>
+    </a>
+    <a class="hd__wa" href={wa} rel="noopener">WhatsApp</a>
+  </div>
+</header>
+
+<script>
+  import { paintFavCount } from '../scripts/common';
+  paintFavCount();
+</script>
+
+<style>
+  .hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    min-height: 72px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .hd--dark {
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+  .hd--light {
+    color: #fff;
+  }
+  .hd a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .hd__logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+  }
+  .hd__logo span {
+    font-family: var(--f-display);
+    font-weight: 400;
+    font-size: 16px;
+    letter-spacing: 0.24em;
+    white-space: nowrap;
+  }
+  .hd__nav,
+  .hd__steps {
+    display: flex;
+    align-items: center;
+    gap: 4px clamp(14px, 2vw, 28px);
+  }
+  .hd__steps {
+    gap: 4px 14px;
+  }
+  .hd__nav a,
+  .hd__steps a,
+  .hd__step {
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    border-bottom: 2px solid transparent;
+  }
+  .hd__nav a:hover,
+  .hd__steps a:hover {
+    border-bottom-color: currentColor;
+  }
+  .hd__steps .num {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+  }
+  .hd__steps [aria-current='step'] {
+    border-bottom-color: var(--copper);
+  }
+  .hd--dark .hd__steps a:not([aria-current]),
+  .hd__step--off {
+    color: var(--ink-2);
+  }
+  .hd__step--off {
+    opacity: 0.75;
+  }
+  .hd__dash {
+    width: 28px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.35;
+  }
+  .hd__act {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hd__fav,
+  .hd__wa {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px;
+    white-space: nowrap;
+  }
+  .hd__fav {
+    border: 1px solid var(--line-strong);
+  }
+  .hd__fav .num {
+    font-size: 15px;
+  }
+  .hd__wa {
+    background: var(--ink);
+    color: #fff !important;
+  }
+  .hd--light .hd__fav {
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+  .hd--light .hd__wa {
+    background: #fff;
+    color: var(--ink) !important;
+  }
+
+  @media (max-width: 899px) {
+    .hd {
+      min-height: 56px;
+    }
+    .hd__nav,
+    .hd__steps,
+    .hd__wa,
+    .hd__fav-t {
+      display: none;
+    }
+    .hd__logo span {
+      font-size: 13px;
+      letter-spacing: 0.22em;
+    }
+    .hd__fav {
+      padding: 0 10px;
+      border: 0;
+    }
+  }
+</style>

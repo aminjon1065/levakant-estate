@@ -1,0 +1,25 @@
+# зависимости и сборка
+node_modules/
+dist/
+dist-preview/
+.astro/
+
+# служебное
+.DS_Store
+*.log
+_to_delete/
+
+# тяжёлые исходники, которые не нужны для сборки сайта (лежат на Mac mini, см. README → «Репозиторий»)
+hf-src/
+assets-src/kenney-car-kit/
+assets-src/kenney_car-kit.zip
+assets-src/lowpoly-cars/
+
+# рекламные ролики: в репозитории планы и исходники, без готовых видео, звуковых дорожек и кадров
+brag-output/**/*.mp4
+brag-output/**/*.wav
+brag-output/**/frames/
+brag-output/**/frames_v1/
+brag-output/**/stills/
+brag-output/**/work/fg/
+brag-output/**/.hyperframes/

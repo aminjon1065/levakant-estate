@@ -1,0 +1,276 @@
+/* Retan Plaza, дом в Леваканте — направление «Ритм и свет».
+   Цвета взяты из самого дома: небо рендера, тёмный камень цоколя, карамельные вставки фасада. */
+:root {
+  --ink: #0f1b28;
+  --ink-2: #3e4955;
+  --muted: #55606b;
+  --stone: #ecedea;
+  --paper: #f7f7f5;
+  --sky-1: #2b557a;
+  --sky-2: #47769c;
+  --copper: #c07a3e;
+  --copper-dark: #96521f;
+  --copper-light: #e6b58c;
+  --line: rgba(15, 27, 40, 0.16);
+  --line-strong: rgba(15, 27, 40, 0.4);
+  /* Оба шрифта содержат таджикские буквы ғ ӣ қ ӯ ҳ ҷ. */
+  --f-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+  --f-text: 'Golos Text Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pad: clamp(16px, 3.4vw, 48px);
+  --bar-h: 72px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html.tone-dark,
+body.tone-dark {
+  background: var(--ink);
+}
+
+body {
+  margin: 0;
+  background: var(--stone);
+  color: var(--ink);
+  font-family: var(--f-text);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+a {
+  color: #1f4d75;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--copper-dark);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-1);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.wrap {
+  max-width: calc(1344px + 2 * var(--pad));
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+
+.display {
+  font-family: var(--f-display);
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.num {
+  font-family: var(--f-display);
+  font-weight: 400;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn--ink {
+  background: var(--ink);
+  color: #fff;
+}
+
+.btn--ink:hover {
+  background: #1c2e41;
+  color: #fff;
+}
+
+.btn--white {
+  background: #fff;
+  color: var(--ink);
+}
+
+.btn--white:hover {
+  background: #f0f0ec;
+  color: var(--ink);
+}
+
+.btn--line {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.btn--line:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.btn--line-light {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+  font-weight: 500;
+}
+
+.btn--line-light:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
+.btn[aria-pressed='true'].btn--line {
+  background: rgba(192, 122, 62, 0.26);
+}
+
+.btn[aria-pressed='true'].btn--line-light {
+  background: rgba(192, 122, 62, 0.5);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.dark {
+  background: var(--ink);
+  color: #fff;
+  border-top: 3px solid var(--copper);
+}
+
+.ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.no-bar {
+  scrollbar-width: none;
+}
+
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  body.has-bar {
+    padding-bottom: var(--bar-h);
+  }
+}
+
+/* Плавное появление блоков при прокрутке (включается скриптом, без скрипта всё видно сразу) */
+@media (prefers-reduced-motion: no-preference) {
+  .js .rv {
+    opacity: 0;
+    translate: 0 18px;
+    transition:
+      opacity 0.6s ease var(--d, 0ms),
+      translate 0.6s ease var(--d, 0ms);
+  }
+  .js .rv.is-in {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Тёмная страница: нижняя панель того же цвета, что и фон, — отделяем её линией */
+@media (max-width: 899px) {
+  body.tone-dark .bar {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}

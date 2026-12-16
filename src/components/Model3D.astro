@@ -1,0 +1,627 @@
+---
+// «Дом в 3D»: модель из Archicad. Дом вращается, разбирается по этажам,
+// этаж открывается в разрезе, квартира выбирается прямо на модели.
+// Движок и модель (около 3 МБ) подгружаются только когда блок нужен.
+import { INSTALLMENT } from '../lib/site';
+import { layouts, zones, FLOORS, COMMERCE_FLOORS, PLANS, planFrom, type PlanKey } from '../lib/data';
+
+const planKeys: PlanKey[] = ['typ', 'f9', 'ph'];
+const data = {
+  // зоны квартир на планах — по ним движок рисует квартиры на этаже
+  plans: Object.fromEntries(planKeys.map((k) => [k, zones[k].map((z) => ({ id: z.id, x: z.x, y: z.y, w: z.w, h: z.h, poly: z.poly }))])),
+  rooms: Object.fromEntries(layouts.map((l) => [l.id, l.r])),
+  layouts: Object.fromEntries(layouts.map((l) => [l.id, { kind: l.title, area: l.as, total: l.total, side: l.side }])),
+  floors: Object.fromEntries(FLOORS.map((f) => [f.key, { title: f.title, plan: f.plan, pxm: PLANS[f.plan].pxm, count: zones[f.plan].length, from: planFrom(f.plan) }])),
+  downMin: INSTALLMENT.downMin,
+  months: Math.max(...INSTALLMENT.months),
+};
+---
+
+<section class="m3d" id="model" data-m3d aria-label="Дом в 3D">
+  <div class="m3d__stage">
+    <canvas class="m3d__cv" aria-label="3D-модель дома: потяните, чтобы повернуть"></canvas>
+
+    <div class="m3d__poster" data-poster>
+      <img src="/img/model-poster.webp" alt="Дом с высоты: визуализация" width="1600" height="1073" loading="lazy" />
+      <div class="m3d__start">
+        <button class="btn btn--white" type="button" data-start>
+          <span>Открыть 3D-модель</span>
+          <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+        </button>
+        <span data-start-note>Модель загрузится по нажатию, около 4 МБ</span>
+      </div>
+    </div>
+    <span class="m3d__credit">Визуализация. Улицы и контуры соседних зданий — по карте OpenStreetMap; их вид, дворы, машины и горы показаны условно</span>
+
+    <div class="m3d__head">
+      <div class="eyebrow">Дом в 3D</div>
+      <h2 class="display">Разберите дом по&nbsp;этажам</h2>
+      <p data-hint>Потяните, чтобы повернуть дом. Нажмите на этаж — он откроется с квартирами.</p>
+    </div>
+
+    <div class="m3d__rail" role="group" aria-label="Открыть этаж">
+      {
+        FLOORS.map((f) => (
+          <button type="button" data-floor={f.key} aria-label={f.title} aria-pressed="false">
+            {f.n}
+          </button>
+        ))
+      }
+      {
+        COMMERCE_FLOORS.map((f) => (
+          <button type="button" data-floor={f.n === '1' ? '1' : 'b'} aria-label={`${f.n} этаж, магазины`} aria-pressed="false">
+            {f.n}
+          </button>
+        ))
+      }
+    </div>
+
+    <aside class="m3d__card dark" data-card hidden aria-live="polite">
+      <div class="eyebrow m3d__card-k" data-c="kind"></div>
+      <div class="display m3d__card-a"><span data-c="area"></span><small data-c="unit">м²</small></div>
+      <div class="m3d__card-m" data-c="meta"></div>
+      <dl data-c="rows">
+        <div><dt>Цена</dt><dd><span data-c="price"></span> сомони</dd></div>
+        <div><dt>Первый взнос</dt><dd><span data-c="first"></span> сомони</dd></div>
+        <div><dt>В месяц</dt><dd><span data-c="month"></span> сомони</dd></div>
+      </dl>
+      <div class="m3d__card-b">
+        <a class="btn btn--white" href="/etazh/" data-c="link">
+          <span data-c="linktext">Открыть квартиру</span>
+          <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+        </a>
+        <button class="btn btn--line-light" type="button" data-enter aria-pressed="false">Заглянуть внутрь</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="m3d__bar">
+    <div class="m3d__seg" role="group" aria-label="Время суток">
+      <button type="button" data-tod="day" aria-pressed="true">День</button>
+      <button type="button" data-tod="dusk" aria-pressed="false">Вечер</button>
+      <button type="button" data-tod="night" aria-pressed="false">Ночь</button>
+    </div>
+    <div class="m3d__seg" role="group" aria-label="Вид">
+      <button type="button" data-view="front" aria-pressed="false">Улица</button>
+      <button type="button" data-view="corner" aria-pressed="true">Угол</button>
+      <button type="button" data-view="yard" aria-pressed="false">Двор</button>
+      <button type="button" data-view="top" aria-pressed="false">Сверху</button>
+    </div>
+    <button class="m3d__explode" type="button" data-explode aria-pressed="false">Разобрать по этажам</button>
+    <a class="m3d__plan" href="/etazh/">Выбрать на плане</a>
+  </div>
+
+  <script type="application/json" data-m3d-data set:html={JSON.stringify(data)} />
+</section>
+
+<script>
+  import { BASE, page, fmt } from '../scripts/common';
+  import TREES from '../data/trees3d.json';
+  import BLOCKS from '../data/town3d.json';
+
+  const root = document.querySelector<HTMLElement>('[data-m3d]');
+  const raw = root?.querySelector('[data-m3d-data]');
+  if (root && raw) {
+    const D = JSON.parse(raw.textContent || '{}');
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends HTMLElement>(s: string) => Array.from(root.querySelectorAll<T>(s));
+    const c = (name: string) => $<HTMLElement>(`[data-c="${name}"]`);
+
+    const canvas = $<HTMLCanvasElement>('.m3d__cv');
+    const poster = $('[data-poster]');
+    const hint = $('[data-hint]');
+    const card = $('[data-card]');
+    const HINT0 = hint.textContent || '';
+
+    // Состояние сцены. Этажи движка: 'b', '1', '2'…'9', 'ph' (мансарда).
+    const st = { exploded: false, open: false, floor: '', apt: '', enter: false, view: 'corner', tod: 'day' };
+    const toEngine = (k: string) => (k === 'M' ? 'ph' : k);
+    const toSite = (k: string) => (k === 'ph' ? 'M' : k);
+    const isShop = (k: string) => k === '1' || k === 'b';
+    let stage: any = null;
+    let started = false;
+
+    function draw() {
+      $$<HTMLButtonElement>('[data-tod]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tod === st.tod)));
+      $$<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === st.view)));
+      $$<HTMLButtonElement>('[data-floor]').forEach((b) => b.setAttribute('aria-pressed', String(st.open && toEngine(b.dataset.floor!) === st.floor)));
+      const ex = $<HTMLButtonElement>('[data-explode]');
+      ex.setAttribute('aria-pressed', String(st.exploded));
+      ex.textContent = st.exploded ? 'Собрать дом' : 'Разобрать по этажам';
+
+      const key = toSite(st.floor);
+      const F = D.floors[key];
+      const L = st.apt ? D.layouts[st.apt] : null;
+
+      if (!st.open || !st.floor) {
+        hint.textContent = st.exploded ? 'Нажмите на любой этаж — он откроется с квартирами.' : HINT0;
+        card.hidden = true;
+        return;
+      }
+      if (isShop(st.floor)) {
+        hint.textContent = '';
+        card.hidden = false;
+        c('kind').textContent = st.floor === '1' ? '1 этаж' : 'Нижний уровень';
+        c('area').textContent = 'Магазины';
+        c('unit').hidden = true;
+        c('meta').textContent = 'Первый этаж и нижний уровень — 1 647 м² под магазины и сервис.';
+        c('rows').hidden = true;
+        c('link').hidden = true;
+        $('[data-enter]').hidden = true;
+        return;
+      }
+      c('unit').hidden = false;
+      if (!L) {
+        hint.textContent = '';
+        card.hidden = false;
+        c('kind').textContent = F.title;
+        c('area').textContent = String(F.count);
+        c('unit').textContent = 'квартир';
+        c('meta').textContent = `От ${fmt(F.from)} сомони. Нажмите на квартиру на этаже, чтобы увидеть цену.`;
+        c('rows').hidden = true;
+        c('link').hidden = false;
+        c('linktext').textContent = 'Этаж на плане';
+        (c('link') as HTMLAnchorElement).href = page('etazh/', `#f=${key}`);
+        $('[data-enter]').hidden = true;
+        return;
+      }
+      const price = Math.round(L.total * F.pxm);
+      const first = (price * D.downMin) / 100;
+      hint.textContent = '';
+      card.hidden = false;
+      c('kind').textContent = L.kind;
+      c('area').textContent = L.area;
+      c('unit').textContent = 'м²';
+      c('meta').textContent = `${F.title} · ${L.side}`;
+      c('rows').hidden = false;
+      c('price').textContent = fmt(price);
+      c('first').textContent = fmt(first);
+      c('month').textContent = fmt((price - first) / D.months);
+      c('link').hidden = false;
+      c('linktext').textContent = 'Открыть квартиру';
+      (c('link') as HTMLAnchorElement).href = page(`kvartira/${st.apt}/`, `#f=${key}`);
+      const en = $<HTMLButtonElement>('[data-enter]');
+      en.hidden = false;
+      en.setAttribute('aria-pressed', String(st.enter));
+      en.textContent = st.enter ? 'Назад к этажу' : 'Заглянуть внутрь';
+    }
+
+    function set(p: Partial<typeof st>) {
+      Object.assign(st, p);
+      if (stage) stage.set(st);
+      draw();
+    }
+
+    const note = $('[data-start-note]');
+    let ready = false; // модель загружена и нарисована
+    let wantLive = false; // посетитель попросил открыть модель
+
+    function fail(text: string) {
+      root!.classList.remove('is-loading');
+      note.textContent = text;
+    }
+
+    function loadScript(src: string) {
+      return new Promise<void>((res, rej) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => res();
+        s.onerror = () => rej(new Error('script'));
+        document.head.append(s);
+      });
+    }
+
+    // Фото остаётся на экране, пока посетитель сам не откроет модель
+    function reveal() {
+      wantLive = true;
+      if (ready) {
+        root!.classList.remove('is-loading');
+        root!.classList.add('is-live');
+      } else {
+        root!.classList.add('is-loading');
+        note.textContent = 'Загружаем модель…';
+        start();
+      }
+    }
+
+    async function start() {
+      if (started) return;
+      started = true;
+      try {
+        await loadScript(BASE + '3d/lv3d.js');
+        const LV3D = (window as any).LV3D;
+        stage = LV3D.createStage(canvas, {
+          model: BASE + '3d/model.json',
+          mode: 'explore',
+          plans: D.plans,
+          planImgs: { typ: BASE + '3d/floor_typ.webp', f9: BASE + '3d/floor_f9.webp', ph: BASE + '3d/floor_ph.webp' },
+          rooms: D.rooms,
+          // город вокруг дома — по настоящей карте: улицы и контуры зданий из OpenStreetMap, по ним нарисован
+          // снимок местности (плитка 400 × 400 м, дальше уложена зеркально до горизонта). Здания и деревья стоят
+          // на своих местах со снимка, рынок за ул. И. Сомони — рядами; машины на улицах, пешеходы на тротуарах
+          groundImg: BASE + '3d/ground.webp',
+          groundHalf: 200,
+          groundTone: '#8a857c',
+          treeImg: BASE + '3d/tree.webp',
+          treeTopImg: BASE + '3d/tree-top.webp',
+          treePts: TREES,
+          blocks: BLOCKS,
+          life: true,
+          // готовые модели машин и пешехода; если не загрузятся, останутся простые фигуры
+          carsUrl: BASE + '3d/cars.json',
+          carsImg: BASE + '3d/cars.png',
+          walkerUrl: BASE + '3d/walker.json',
+          backdropImg: BASE + '3d/horizon.webp',
+          onFirstFrame: () => {
+            ready = true;
+            if (wantLive) reveal();
+          },
+          onFloor: (k: string) => set({ floor: k, exploded: true, open: true, apt: '', enter: false }),
+          onApt: (id: string) => set({ apt: id, enter: false }),
+          onFree: () => set({ view: '' }),
+          onError: (e: string) => {
+            started = false;
+            fail(e === 'webgl' ? 'На этом устройстве 3D не открывается. Квартиры можно выбрать на плане.' : 'Модель не загрузилась. Проверьте связь и попробуйте ещё раз.');
+          },
+        });
+        stage.set(st);
+      } catch {
+        started = false;
+        fail('Модель не загрузилась. Проверьте связь и попробуйте ещё раз.');
+      }
+    }
+
+    // Управление
+    $$<HTMLButtonElement>('[data-tod]').forEach((b) =>
+      b.addEventListener('click', () => {
+        set({ tod: b.dataset.tod! });
+        reveal();
+      }),
+    );
+    $$<HTMLButtonElement>('[data-view]').forEach((b) =>
+      b.addEventListener('click', () => {
+        set({ view: b.dataset.view!, enter: false });
+        reveal();
+      }),
+    );
+    $$<HTMLButtonElement>('[data-floor]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const k = toEngine(b.dataset.floor!);
+        if (st.open && st.floor === k) set({ open: false, exploded: false, apt: '', enter: false });
+        else set({ floor: k, exploded: true, open: true, apt: '', enter: false });
+        reveal();
+      }),
+    );
+    $('[data-explode]').addEventListener('click', () => {
+      set(st.exploded ? { exploded: false, open: false, apt: '', enter: false } : { exploded: true, open: false, apt: '', enter: false });
+      reveal();
+    });
+    $('[data-enter]').addEventListener('click', () => set({ enter: !st.enter }));
+    poster.addEventListener('click', reveal);
+
+    // На компьютере модель открывается сама, когда блок появляется на экране.
+    // На телефоне загрузка начинается только по нажатию: модель с окружением весит около 4 МБ.
+    const auto = matchMedia('(min-width: 900px) and (pointer: fine)').matches;
+    if (auto && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (es) => {
+          if (es.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            reveal();
+          }
+        },
+        { threshold: 0.25 },
+      );
+      io.observe(root);
+    }
+    draw();
+  }
+</script>
+
+<style>
+  .m3d {
+    background: var(--ink);
+    color: #fff;
+  }
+  .m3d__stage {
+    position: relative;
+    height: min(86vh, 860px);
+    height: min(86svh, 860px);
+    min-height: 520px;
+    overflow: hidden;
+    background: #3f74b6;
+  }
+  /* затемнение под заголовком и подписью: текст читается на любом фоне модели */
+  .m3d__stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(8, 16, 26, 0.74) 0%, rgba(8, 16, 26, 0.42) 15%, rgba(8, 16, 26, 0) 36%),
+      linear-gradient(0deg, rgba(8, 16, 26, 0.5) 0%, rgba(8, 16, 26, 0) 12%);
+    pointer-events: none;
+  }
+  .m3d__head,
+  .m3d__rail,
+  .m3d__card {
+    z-index: 1;
+  }
+  .m3d__cv {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  .m3d__poster {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.6s ease;
+  }
+
+  .m3d__poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .m3d__poster::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(8, 16, 26, 0.74) 0%, rgba(8, 16, 26, 0.42) 15%, rgba(8, 16, 26, 0) 36%),
+      linear-gradient(0deg, rgba(8, 16, 26, 0.5) 0%, rgba(8, 16, 26, 0) 12%);
+    pointer-events: none;
+  }
+  .m3d__start {
+    z-index: 1;
+    position: absolute;
+    left: 50%;
+    bottom: 12%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    font-size: 13px;
+    text-align: center;
+    text-shadow: 0 1px 12px rgba(8, 16, 26, 0.7);
+  }
+  .m3d.is-loading [data-start] {
+    display: none;
+  }
+  .m3d__poster {
+    cursor: pointer;
+  }
+  .m3d__credit {
+    position: absolute;
+    left: var(--pad);
+    bottom: 12px;
+    pointer-events: none;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.86);
+    text-shadow: 0 1px 8px rgba(8, 16, 26, 0.8);
+  }
+  .m3d.is-live .m3d__poster {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .m3d__head {
+    position: absolute;
+    left: var(--pad);
+    top: clamp(20px, 4vw, 44px);
+    max-width: min(420px, calc(100% - 2 * var(--pad) - 64px));
+    pointer-events: none;
+    text-shadow: 0 1px 16px rgba(8, 16, 26, 0.45);
+  }
+  .m3d__head .eyebrow {
+    color: #fff;
+  }
+  .m3d__head h2 {
+    margin-top: 8px;
+    font-size: clamp(28px, 3.4vw, 46px);
+  }
+  .m3d__head p {
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .m3d__rail {
+    position: absolute;
+    right: var(--pad);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    width: 52px;
+    background: rgba(8, 16, 26, 0.38);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .m3d__rail button {
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    background: transparent;
+    color: #fff;
+    font-family: var(--f-display);
+    font-size: 19px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .m3d__rail button:first-child {
+    border-top: 0;
+  }
+  .m3d__rail button:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+  .m3d__rail button[aria-pressed='true'] {
+    background: #fff;
+    color: var(--ink);
+  }
+  .m3d__card {
+    position: absolute;
+    left: var(--pad);
+    bottom: 24px;
+    width: min(320px, calc(100% - 2 * var(--pad) - 64px));
+    padding: 20px;
+  }
+  .m3d__card-k {
+    color: var(--copper-light);
+  }
+  .m3d__card-a {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 48px;
+    line-height: 1;
+  }
+  .m3d__card-a small {
+    font-size: 22px;
+  }
+  .m3d__card-m {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .m3d__card dl {
+    margin-top: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .m3d__card dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 14px;
+  }
+  .m3d__card dt {
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .m3d__card dd {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .m3d__card-b {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .m3d__card-b .btn {
+    min-height: 48px;
+  }
+  .m3d__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 14px var(--pad);
+  }
+  .m3d__seg {
+    display: flex;
+  }
+  .m3d__seg button,
+  .m3d__explode {
+    height: 44px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: transparent;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .m3d__seg button + button {
+    border-left: 0;
+  }
+  .m3d__seg button[aria-pressed='true'],
+  .m3d__explode[aria-pressed='true'] {
+    border-color: #fff;
+    background: #fff;
+    color: var(--ink);
+  }
+  .m3d__plan {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .m3d__plan:hover {
+    color: var(--copper-light);
+  }
+  .m3d :focus-visible {
+    outline-color: #fff;
+  }
+
+  @media (max-width: 899px) {
+    .m3d__stage {
+      height: 68vh;
+      height: 68svh;
+      min-height: 440px;
+    }
+    .m3d__head h2 {
+      font-size: 28px;
+    }
+    .m3d__head p {
+      font-size: 14px;
+    }
+    .m3d__rail {
+      top: max(220px, 34svh);
+      right: 8px;
+      width: 44px;
+    }
+    .m3d__rail button {
+      height: 36px;
+      font-size: 17px;
+    }
+    .m3d__card {
+      position: static;
+      width: auto;
+      border-top-width: 3px;
+    }
+    .m3d__stage {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+    }
+    .m3d__cv,
+    .m3d__poster {
+      height: 68vh;
+      height: 68svh;
+      min-height: 440px;
+    }
+    .m3d__poster {
+      inset: 0 0 auto 0;
+    }
+    .m3d__bar {
+      gap: 8px;
+    }
+    .m3d__seg {
+      flex: 1 1 100%;
+    }
+    .m3d__seg button {
+      flex: 1 1 0;
+      padding: 0 4px;
+    }
+    .m3d__explode {
+      flex: 1 1 auto;
+    }
+    .m3d__plan {
+      margin-left: 0;
+      padding: 0 8px;
+    }
+  }
+</style>

@@ -1,0 +1,807 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import BottomBar from '../components/BottomBar.astro';
+import Footer from '../components/Footer.astro';
+import Model3D from '../components/Model3D.astro';
+import { SITE, INSTALLMENT } from '../lib/site';
+import { layouts, zones, FLOORS, HERO_BANDS, PLANS, planFrom, minPrice, monthly } from '../lib/data';
+import { fmt, area } from '../lib/format';
+
+// Подпись этажа на фасаде: «5 этаж · 14 квартир · от 193 160 сомони»
+const bands = HERO_BANDS.map((b) => {
+  const floor = FLOORS.find((f) => f.key === b.key)!;
+  const count = zones[floor.plan].length;
+  const name = b.key === 'M' ? 'Мансарда' : floor.title;
+  return { ...b, tag: `${name} · ${count} квартир · от ${fmt(planFrom(floor.plan))} сомони` };
+});
+const start = bands.find((b) => b.key === '5')!;
+
+const minAll = Math.min(...layouts.map(minPrice));
+const minArea = Math.min(...layouts.map((l) => l.total));
+const maxArea = Math.max(...layouts.map((l) => l.total));
+const maxMonths = Math.max(...INSTALLMENT.months);
+
+const types = [1, 2, 4].map((r) => {
+  const list = layouts.filter((l) => l.r === r);
+  const from = Math.min(...list.map(minPrice));
+  const a = list.map((l) => l.total);
+  const lo = Math.min(...a);
+  const hi = Math.max(...a);
+  return {
+    r,
+    title: list.length > 1 ? `${r}-комнатные` : `${r}-комнатная`,
+    range: lo === hi ? area(lo) : `${area(lo)}–${area(hi)}`,
+    from: fmt(from),
+    month: fmt(monthly(from)),
+    count: list.length,
+  };
+});
+
+const why = [
+  ['Центр Леваканта', 'Рядом улица Ленина, парк Победы, стадион и лицей № 1.'],
+  ['18 планировок', `Одно-, двух- и четырёхкомнатные квартиры от ${area(minArea)} до ${area(maxArea)} м².`],
+  ['Два лифта', 'Два лифта и две лестницы в центральном ядре дома.'],
+  ['Магазины в доме', 'Первый этаж и нижний уровень — 1 647 м² под магазины и сервис.'],
+  ['Двор и парковка', 'Детская площадка, газоны и деревья во дворе, парковка вдоль дома — по генплану.'],
+  ['Мансардный уровень', 'Квартиры до 133,56 м² на верхнем уровне — с видом на город.'],
+];
+
+const title = 'Retan Plaza — квартиры в новом доме в центре Леваканта';
+const description = `Квартиры от ${Math.round(minArea)} до ${Math.round(maxArea)} м² на улице Н. Абдуллоева. От ${fmt(minAll)} сомони, рассрочка без переплаты до ${maxMonths} месяцев.`;
+---
+
+<Base title={title} description={description}>
+  <link slot="head" rel="preload" as="image" href="/img/hero-day.webp" fetchpriority="high" />
+
+  <section class="hero" data-hero data-eff="day">
+    <div class="hero__in">
+      <div class="hero__scene">
+        <div class="hero__sky hero__sky--day" aria-hidden="true"></div>
+        <div class="hero__sky hero__sky--dusk" aria-hidden="true"></div>
+        <div class="hero__sky hero__sky--night" aria-hidden="true"></div>
+
+        <div class="hero__word" aria-hidden="true">{SITE.wordmark}</div>
+
+        <div class="hero__bldg" style={`--bt:${start.top}%;--bh:${start.h}%`}>
+          <img class="hero__img hero__img--day" src="/img/hero-day.webp" width="1800" height="1272" alt="Главный фасад дома на улице Н. Абдуллоева, архитектурная визуализация" fetchpriority="high" />
+          <img class="hero__img hero__img--dusk" src="/img/hero-dusk.webp" width="1800" height="1272" alt="" aria-hidden="true" loading="lazy" />
+          <img class="hero__img hero__img--night" src="/img/hero-night.webp" width="1800" height="1272" alt="" aria-hidden="true" loading="lazy" />
+          {bands.map((b) => <a class="hero__hit" href={`/etazh/#f=${b.key}`} data-hit={b.key} tabindex="-1" aria-hidden="true" style={`top:${b.top}%;height:${b.h}%`} />)}
+          <div class="hero__band" aria-hidden="true"></div>
+          <a class="hero__tag" href="/etazh/#f=5">
+            <span data-tag-text>{start.tag}</span>
+            <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+          </a>
+          <div class="hero__rail" role="group" aria-label="Выбор этажа">
+            <div class="hero__rail-t">Этаж</div>
+            {
+              bands.map((b) => (
+                <button
+                  type="button"
+                  data-floor={b.key}
+                  data-top={b.top}
+                  data-h={b.h}
+                  data-tag={b.tag}
+                  aria-label={b.aria}
+                  aria-pressed={b.key === start.key ? 'true' : 'false'}
+                  style={`top:${b.top}%;height:${b.h}%`}
+                >
+                  {b.n}
+                </button>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="hero__head"><Header tone="light" /></div>
+
+      <div class="hero__copy">
+        <div class="hero__text">
+          <div class="eyebrow hero__eyebrow">Улица Н. Абдуллоева</div>
+          <h1 class="display hero__h">Дом в&nbsp;центре Леваканта</h1>
+          <p class="hero__p">Квартиры от {Math.round(minArea)} до {Math.round(maxArea)} м² в новом доме. Рассрочка без переплаты до {maxMonths} месяцев, первый взнос от {INSTALLMENT.downMin}%.</p>
+          <div class="hero__cta">
+            <a class="btn hero__btn" href="/etazh/">
+              <span>Выбрать квартиру</span>
+              <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+            </a>
+            <a class="hero__link" href="#model">Дом в 3D</a>
+          </div>
+          <dl class="hero__facts">
+            <div><dt class="num">от {fmt(minAll)}</dt><dd>сомони</dd></div>
+            <div><dt class="num">0%</dt><dd>рассрочка до {maxMonths} мес.</dd></div>
+            <div><dt class="num">{SITE.handover}</dt><dd>сдача дома</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero__light" role="group" aria-label="Вид дома: день, вечер, ночь">
+          <div class="hero__light-h"><span>Вид дома</span><span>Левакант <span data-clock>--:--</span></span></div>
+          <div class="hero__light-b">
+            <button type="button" data-light="auto" aria-pressed="true">Авто</button>
+            <button type="button" data-light="day" aria-pressed="false">День</button>
+            <button type="button" data-light="dusk" aria-pressed="false">Вечер</button>
+            <button type="button" data-light="night" aria-pressed="false">Ночь</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <Model3D />
+
+  <main>
+    <section class="sec wrap" id="why">
+      <div class="eyebrow">О доме</div>
+      <h2 class="display sec__h">Почему здесь удобно жить</h2>
+      <div class="why">
+        {
+          why.map(([t, d], i) => (
+            <div class="why__it rv" style={`--d:${(i % 3) * 80}ms`}>
+              <div class="num why__n">{String(i + 1).padStart(2, '0')}</div>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="sec wrap" id="prices">
+      <div class="eyebrow">Цены и оплата</div>
+      <h2 class="display sec__h">Цены и рассрочка</h2>
+      <div class="types">
+        {
+          types.map((t, i) => (
+            <a class="card types__it rv" href="/etazh/" style={`--d:${i * 80}ms`}>
+              <div class="eyebrow">{t.title}</div>
+              <div class="display types__a">{t.range} <span>м²</span></div>
+              <div class="types__p">от {t.from} сомони</div>
+              <div class="types__m">в рассрочку от {t.month} сомони в месяц</div>
+              <div class="types__go">
+                <span>Смотреть на плане</span>
+                <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+              </div>
+            </a>
+          ))
+        }
+      </div>
+      <div class="pay">
+        <div class="pay__it rv">
+          <div class="num pay__n">0%</div>
+          <div>
+            <h3>Рассрочка от застройщика</h3>
+            <p>Без переплаты и без банка: первый взнос от {INSTALLMENT.downMin}%, остаток — равными платежами до {maxMonths} месяцев.</p>
+          </div>
+        </div>
+        <div class="pay__it rv">
+          <div class="num pay__n">−{INSTALLMENT.fullPayDiscount}%</div>
+          <div>
+            <h3>Оплата сразу</h3>
+            <p>Скидка {INSTALLMENT.fullPayDiscount}% от цены квартиры. Цена фиксируется в договоре.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <Footer />
+  <BottomBar />
+</Base>
+
+<script>
+  import { page } from '../scripts/common';
+
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  if (hero) {
+    // ——— Этаж на фасаде ———
+    const bldg = hero.querySelector<HTMLElement>('.hero__bldg')!;
+    const tag = hero.querySelector<HTMLAnchorElement>('.hero__tag')!;
+    const tagText = tag.querySelector<HTMLElement>('[data-tag-text]')!;
+    const rail = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-floor]'));
+    const pick = (btn: HTMLButtonElement) => {
+      rail.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      bldg.style.setProperty('--bt', btn.dataset.top + '%');
+      bldg.style.setProperty('--bh', btn.dataset.h + '%');
+      tagText.textContent = btn.dataset.tag || '';
+      tag.href = page('etazh/', '#f=' + btn.dataset.floor);
+    };
+    rail.forEach((b) => b.addEventListener('click', () => pick(b)));
+
+    // Фасад как меню: наведите на этаж — он подсветится, нажмите — откроется его план
+    hero.querySelectorAll<HTMLAnchorElement>('[data-hit]').forEach((a) => {
+      const btn = rail.find((b) => b.dataset.floor === a.dataset.hit);
+      a.href = page('etazh/', '#f=' + a.dataset.hit);
+      if (btn) a.addEventListener('pointerenter', () => pick(btn));
+    });
+
+    // Лёгкая глубина: буквы и дом чуть сдвигаются за курсором
+    if (matchMedia('(min-width: 1100px) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+      hero.addEventListener('pointermove', (e) => {
+        const r = hero.getBoundingClientRect();
+        hero.style.setProperty('--px', (((e.clientX - r.left) / r.width - 0.5) * 2).toFixed(3));
+        hero.style.setProperty('--py', (((e.clientY - r.top) / r.height - 0.5) * 2).toFixed(3));
+      });
+    }
+    tag.href = page('etazh/', '#f=5');
+
+    // ——— Свет по времени Леваканта (UTC+5) ———
+    const clock = hero.querySelector<HTMLElement>('[data-clock]');
+    const modes = Array.from(hero.querySelectorAll<HTMLButtonElement>('[data-light]'));
+    let mode = 'auto';
+    const paint = () => {
+      const now = new Date();
+      const mins = (now.getUTCHours() * 60 + now.getUTCMinutes() + 300) % 1440;
+      const hh = Math.floor(mins / 60);
+      const mm = mins % 60;
+      const auto = hh >= 7 && hh < 17 ? 'day' : (hh >= 5 && hh < 7) || (hh >= 17 && hh < 19) ? 'dusk' : 'night';
+      hero.dataset.eff = mode === 'auto' ? auto : mode;
+      if (clock) clock.textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      modes.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === mode)));
+    };
+    modes.forEach((b) =>
+      b.addEventListener('click', () => {
+        mode = b.dataset.light || 'auto';
+        paint();
+      }),
+    );
+    paint();
+    setInterval(paint, 30000);
+  }
+</script>
+
+<style>
+  /* ——— Герой: общая часть и телефон (до 600px) ——— */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--stone);
+    color: #fff;
+  }
+  .hero__in {
+    position: relative;
+    container-type: inline-size;
+  }
+  .hero__scene {
+    position: relative;
+    height: 109.2cqw;
+    background: var(--sky-1);
+  }
+  .hero__sky {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    margin-left: -50vw;
+    transition: opacity 0.9s ease;
+  }
+  .hero__sky--day {
+    background: linear-gradient(180deg, #2b557a 0%, #47769c 100%);
+  }
+  .hero__sky--dusk {
+    background: linear-gradient(180deg, #23284d 0%, #5a4a6e 55%, #94687a 85%, #c98a72 100%);
+    opacity: 0;
+  }
+  .hero__sky--night {
+    background: linear-gradient(180deg, #0a1420 0%, #11253a 50%, #1d3a54 100%);
+    opacity: 0;
+  }
+  .hero[data-eff='dusk'] .hero__sky--dusk,
+  .hero[data-eff='night'] .hero__sky--night {
+    opacity: 1;
+  }
+  .hero__word {
+    position: absolute;
+    left: 4.1cqw;
+    top: 15.9cqw;
+    font-family: var(--f-display);
+    font-weight: 300;
+    font-size: 23.59cqw;
+    line-height: 1;
+    letter-spacing: 0.3921em; /* слово RETAN растянуто на ту же ширину, что занимало прежнее название */
+    white-space: nowrap;
+  }
+  .hero__bldg {
+    position: absolute;
+    left: -7.95cqw;
+    top: 33.33cqw;
+    width: 115.9cqw;
+    aspect-ratio: 2400 / 1697;
+  }
+  .hero__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93.5%, transparent 98%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93.5%, transparent 98%);
+  }
+  /* День, вечер и ночь — три изображения одного фасада; видно то, что соответствует времени */
+  .hero__img {
+    transition: opacity 0.9s ease;
+  }
+  .hero__img--dusk,
+  .hero__img--night {
+    opacity: 0;
+  }
+  .hero[data-eff='dusk'] .hero__img--dusk,
+  .hero[data-eff='night'] .hero__img--night {
+    opacity: 1;
+  }
+  .hero[data-eff='dusk'] .hero__img--day,
+  .hero[data-eff='night'] .hero__img--day {
+    opacity: 0;
+  }
+  .hero__hit,
+  .hero__band,
+  .hero__tag,
+  .hero__rail,
+  .hero__light {
+    display: none;
+  }
+  .hero__head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    padding: 0 0 0 16px;
+  }
+  .hero__copy {
+    position: relative;
+    z-index: 2;
+    padding: 18px 16px 24px;
+    background: var(--stone);
+    color: var(--ink);
+    border-top: 3px solid var(--copper);
+  }
+  .hero__h {
+    margin-top: 8px;
+    font-size: clamp(30px, 8.2cqw, 44px);
+    line-height: 1.12;
+  }
+  .hero__p {
+    margin-top: 8px;
+    max-width: 34em;
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+  .hero__cta {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hero__btn {
+    background: var(--ink);
+    color: #fff;
+  }
+  .hero__btn:hover {
+    color: #fff;
+  }
+  .hero__link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 20px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .hero__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .hero__facts dt {
+    font-size: 20px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .hero__facts dd {
+    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+
+  /* ——— Планшет: сцена как на компьютере, текст под ней ——— */
+  @media (min-width: 600px) {
+    .hero__scene {
+      height: 66.667cqw;
+    }
+    .hero__word {
+      left: 3.333cqw;
+      top: auto;
+      bottom: 40.36cqw;
+      font-size: 20.139cqw;
+      letter-spacing: 0.4899em;
+    }
+    .hero__bldg {
+      left: auto;
+      top: auto;
+      right: 4.792cqw;
+      bottom: -4.167cqw;
+      width: 75cqw;
+    }
+    .hero__head {
+      padding: 8px var(--pad) 0;
+    }
+    .hero__copy {
+      padding: 28px var(--pad) 36px;
+    }
+    .hero__cta {
+      flex-direction: row;
+      align-items: center;
+    }
+    .hero__facts {
+      max-width: 520px;
+    }
+  }
+
+  /* ——— Компьютер: всё в одном кадре 3:2, этажи выбираются на фасаде ——— */
+  @media (min-width: 1100px) {
+    .hero {
+      background: var(--sky-1);
+    }
+    /* Кадр вписывается в высоту экрана, но не становится уже 1100px: на низком экране герой чуть длиннее экрана */
+    .hero__in {
+      width: min(100%, max(150vh, 1100px));
+      width: min(100%, max(150svh, 1100px));
+      margin-inline: auto;
+      aspect-ratio: 3 / 2;
+    }
+    .hero__scene {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      background: none;
+    }
+    .hero__head {
+      padding: 1.67cqw 3.333cqw 0;
+    }
+    .hero__word,
+    .hero__bldg {
+      transition: translate 0.3s ease-out;
+    }
+    .hero__word {
+      translate: calc(var(--px, 0) * -12px) calc(var(--py, 0) * -6px);
+    }
+    .hero__bldg {
+      translate: calc(var(--px, 0) * 8px) 0;
+    }
+    .hero__hit {
+      display: block;
+      position: absolute;
+      left: 8.5%;
+      width: 84%;
+      cursor: pointer;
+    }
+    /* Дом не затемняется: выбранный этаж отмечен только рамкой (затемнение остальных этажей убрано 13.12.2026) */
+    .hero__band {
+      display: block;
+      position: absolute;
+      left: 8.5%;
+      width: 84%;
+      top: var(--bt);
+      height: var(--bh);
+      border: 2px solid #fff;
+      background: rgba(255, 255, 255, 0.1);
+      /* тонкая тёмная обводка и тень: рамка видна и на светлом фасаде */
+      box-shadow:
+        0 0 0 1px rgba(15, 27, 40, 0.5),
+        inset 0 0 0 1px rgba(15, 27, 40, 0.28),
+        0 12px 34px rgba(8, 16, 26, 0.28);
+      pointer-events: none;
+      transition: all 0.35s ease;
+    }
+    .hero__tag {
+      position: absolute;
+      right: 9.3%;
+      top: calc(var(--bt) + var(--bh) / 2);
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 16px 0 18px;
+      background: #fff;
+      color: var(--ink);
+      font-size: clamp(11px, 0.9cqw, 13px);
+      font-weight: 600;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: top 0.35s ease;
+    }
+    .hero__tag:hover {
+      color: var(--ink);
+      background: #f0f0ec;
+    }
+    .hero__rail {
+      display: block;
+      position: absolute;
+      left: 97.6%;
+      width: 5.6%;
+      top: 0;
+      bottom: 0;
+    }
+    .hero__rail-t {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      top: 4.6%;
+      text-align: center;
+      font-size: clamp(9px, 0.76cqw, 11px);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .hero__rail button {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.45);
+      background: transparent;
+      color: #fff;
+      font-family: var(--f-display);
+      font-weight: 400;
+      font-size: clamp(14px, 1.6cqw, 23px);
+      line-height: 1;
+      cursor: pointer;
+    }
+    .hero__rail button:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .hero__rail button[aria-pressed='true'] {
+      background: #fff;
+      color: var(--ink);
+    }
+    .hero__rail button:focus-visible,
+    .hero__light button:focus-visible {
+      outline-color: #fff;
+    }
+    .hero__copy {
+      position: absolute;
+      left: 3.333cqw;
+      top: 27cqw;
+      bottom: 2.5cqw;
+      width: max(21.7cqw, 252px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0;
+      background: none;
+      border: 0;
+      color: #fff;
+    }
+    .hero__eyebrow {
+      color: #fff;
+      font-size: clamp(10px, 0.83cqw, 12px);
+      letter-spacing: 0.16em;
+    }
+    .hero__h {
+      margin-top: 14px;
+      font-size: clamp(28px, 3.4cqw, 54px);
+      line-height: 1.1;
+    }
+    .hero__p {
+      margin-top: 18px;
+      font-size: clamp(13px, 1.11cqw, 16px);
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.94);
+    }
+    .hero__cta {
+      margin-top: 20px;
+      gap: 8px 18px;
+      flex-wrap: wrap;
+    }
+    .hero__btn {
+      background: #fff;
+      color: var(--ink);
+    }
+    .hero__btn:hover {
+      background: #f0f0ec;
+      color: var(--ink);
+    }
+    .hero__btn .ico {
+      display: none;
+    }
+    .hero__link {
+      justify-content: flex-start;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      color: #fff;
+      text-decoration: underline;
+    }
+    .hero__link:hover {
+      color: #f1d3b5;
+    }
+    .hero__facts {
+      display: none;
+      margin-top: 24px;
+      padding-top: 0;
+      border: 0;
+    }
+    .hero__facts dt {
+      font-size: clamp(15px, 1.5cqw, 22px);
+      line-height: 1.1;
+    }
+    .hero__facts dd {
+      margin-top: 4px;
+      color: #fff;
+    }
+    .hero__light {
+      display: block;
+      padding: 12px;
+      background: rgba(8, 16, 26, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+    .hero__light-h {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      line-height: 1.4;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .hero__light-b {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .hero__light button {
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: transparent;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .hero__light button[aria-pressed='true'] {
+      background: #fff;
+      color: var(--ink);
+    }
+  }
+
+  /* Три цифры под кнопкой помещаются в кадр только на широком экране */
+  @container (min-width: 1320px) {
+    .hero__facts {
+      display: grid;
+    }
+  }
+
+  /* ——— Секции под героем ——— */
+  .sec {
+    padding-block: clamp(40px, 6vw, 80px) 0;
+  }
+  .sec:last-of-type {
+    padding-bottom: clamp(40px, 6vw, 80px);
+  }
+  .sec__h {
+    margin-top: 10px;
+    font-size: clamp(30px, 3.4vw, 44px);
+  }
+  .why {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+    gap: 0 40px;
+    margin-top: 24px;
+  }
+  .why__it {
+    padding: 20px 0 22px;
+    border-top: 1px solid var(--line);
+  }
+  .why__n {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--copper-dark);
+  }
+  .why__it h3 {
+    margin-top: 6px;
+    font-family: var(--f-display);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.25;
+  }
+  .why__it p {
+    margin-top: 6px;
+    font-size: 15px;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .types {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .types__it {
+    display: block;
+    padding: 22px 24px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .types__it:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .types__a {
+    margin-top: 8px;
+    font-size: clamp(34px, 3.4vw, 44px);
+    line-height: 1.05;
+    white-space: nowrap;
+  }
+  .types__a span {
+    font-size: 0.5em;
+  }
+  .types__p {
+    margin-top: 14px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .types__m {
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .types__go {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .pay {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    gap: 16px 40px;
+    margin-top: 28px;
+  }
+  .pay__it {
+    display: flex;
+    gap: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .pay__n {
+    flex: 0 0 76px;
+    font-size: 34px;
+    line-height: 1;
+    color: var(--copper-dark);
+  }
+  .pay__it h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pay__it p {
+    margin-top: 4px;
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+</style>

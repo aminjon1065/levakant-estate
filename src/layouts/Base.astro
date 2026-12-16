@@ -1,0 +1,55 @@
+---
+import '@fontsource-variable/oswald';
+import '@fontsource-variable/golos-text';
+import '../styles/global.css';
+import { SITE } from '../lib/site';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Нижняя панель на телефоне занимает место — оставляем под неё отступ. */
+  bar?: boolean;
+  /** dark — тёмный фон страницы (выбор квартиры на плане); по умолчанию светлый. */
+  tone?: 'light' | 'dark';
+}
+
+const { title, description, bar = true, tone = 'light' } = Astro.props;
+const dark = tone === 'dark';
+---
+
+<!doctype html>
+<html lang="ru" class:list={[{ 'tone-dark': dark }]} data-base="/" data-index="" data-wa={SITE.whatsapp}>
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={dark ? '#0F1B28' : '#2B557A'} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="head" />
+  </head>
+  <body class:list={[{ 'has-bar': bar, 'tone-dark': dark }]}>
+    <slot />
+    <script>
+      // Блоки с классом rv плавно появляются, когда до них долистали
+      const els = document.querySelectorAll('.rv');
+      if (els.length && 'IntersectionObserver' in window) {
+        document.documentElement.classList.add('js');
+        const io = new IntersectionObserver(
+          (entries) =>
+            entries.forEach((e) => {
+              if (e.isIntersecting) {
+                e.target.classList.add('is-in');
+                io.unobserve(e.target);
+              }
+            }),
+          { rootMargin: '0px 0px -6% 0px' },
+        );
+        els.forEach((el) => io.observe(el));
+      }
+    </script>
+  </body>
+</html>

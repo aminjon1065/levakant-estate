@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>Retan Plaza — ролик /brag про дом</title>
+<!--
+  Кадр ролика — эта страница в окне 1080 × 1920. Кадр — функция номера кадра: B.seek(f), в любом порядке.
+  Фон — кадры из снятых клипов (fg/<клип>/0001.jpg …), поверх — титры шрифтами и цветами сайта.
+-->
+<style>
+  @font-face { font-family: Oswald; src: url(/assets/oswald-latin-wght-normal.CzS3kehr.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2191, U+2193; }
+  @font-face { font-family: Oswald; src: url(/assets/oswald-cyrillic-wght-normal.C8sJyxwB.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: Oswald; src: url(/assets/oswald-cyrillic-ext-wght-normal.DLWmRmaW.woff2) format('woff2'); font-weight: 200 700; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-latin-wght-normal.BS5oQT7X.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-cyrillic-wght-normal.mKek_fSS.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: Golos; src: url(/assets/golos-text-cyrillic-ext-wght-normal.hICkpzq7.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F; }
+  :root { --ink: #0F1B28; --stone: #ECEDEA; --paper: #F7F7F5; --copper: #C07A3E; --copper-l: #E0A26C; }
+  html, body { margin: 0; background: var(--ink); overflow: hidden; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); color: #fff; }
+  .fg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+  #scrim { position: absolute; inset: 0; background:
+    linear-gradient(to top, rgba(15, 27, 40, 0.90) 0, rgba(15, 27, 40, 0.72) 21%, rgba(15, 27, 40, 0.38) 40%, rgba(15, 27, 40, 0) 58%),
+    linear-gradient(to bottom, rgba(15, 27, 40, 0.70) 0, rgba(15, 27, 40, 0.40) 18%, rgba(15, 27, 40, 0) 34%); }
+  #dim { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
+
+  /* малый знак вверху: на каждом кадре видно, чей это ролик */
+  #brand { position: absolute; left: 64px; top: 266px; display: flex; align-items: center; gap: 18px; font: 500 31px/1 Oswald; letter-spacing: 0.30em; }
+  #brand i { display: block; width: 30px; height: 36px; border: 2.5px solid #fff; box-sizing: border-box; background: linear-gradient(to right, transparent 33%, #fff 33%, #fff calc(33% + 2.5px), transparent calc(33% + 2.5px), transparent 62%, #fff 62%, #fff calc(62% + 2.5px), transparent calc(62% + 2.5px)); }
+  #note { position: absolute; left: 64px; top: 328px; font: 400 25px/1 Golos; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.02em; }
+
+  /* большой знак первой сцены */
+  #mark { position: absolute; left: 0; right: 0; top: 276px; text-align: center; }
+  #mark .w { font: 300 196px/1 Oswald; letter-spacing: 0.26em; margin-right: -0.26em; }
+  #mark .p { font: 500 54px/1 Oswald; letter-spacing: 0.66em; margin: 22px -0.66em 0 0; color: #fff; }
+  #mark { text-shadow: 0 2px 30px rgba(15, 27, 40, 0.45); }
+
+  /* подпись сцены: низ блока — на y = 1512, правый край — до 904 */
+  .cap { position: absolute; left: 64px; width: 840px; bottom: 408px; }
+  .ey { font: 600 29px/1.2 Golos; letter-spacing: 0.20em; text-transform: uppercase; color: #F3C9A2; margin-bottom: 22px; text-shadow: 0 1px 14px rgba(15, 27, 40, 0.55); }
+  .h { font: 400 98px/1.06 Oswald; text-transform: uppercase; letter-spacing: 0.012em; }
+  .h.s { font-size: 88px; }
+  .ln { display: block; overflow: hidden; padding-top: 0.06em; margin-top: -0.06em; }
+  .ln > span { display: inline-block; will-change: transform; }
+  .rule { width: 72px; height: 4px; background: var(--copper); margin: 30px 0 26px; transform-origin: 0 50%; }
+  .sub { font: 400 39px/1.32 Golos; color: #E8EBEE; }
+  .big { display: flex; align-items: flex-end; gap: 30px; }
+  .big .n { font: 300 400px/0.80 Oswald; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .big .h { padding-bottom: 14px; }
+
+  /* карточка планировки */
+  .plan { position: absolute; right: 64px; top: 404px; width: 430px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 60px rgba(15, 27, 40, 0.38); padding: 26px 28px 26px; box-sizing: border-box; border-top: 4px solid var(--copper); }
+  .plan .im { height: 372px; display: flex; align-items: center; justify-content: center; }
+  .plan img { max-width: 100%; max-height: 100%; }
+  .plan .k { font: 500 23px/1 Golos; letter-spacing: 0.18em; text-transform: uppercase; color: #6b7480; margin-top: 22px; }
+  .plan .v { font: 400 62px/1 Oswald; margin-top: 10px; }
+  .plan .v small { font: 300 34px/1 Oswald; margin-left: 8px; }
+
+  /* цена */
+  #price { position: absolute; left: 64px; right: 64px; top: 0; height: 100%; }
+  #price .ey { position: absolute; left: 0; top: 520px; margin: 0; }
+  #price .from { position: absolute; left: 0; top: 600px; font: 300 70px/1 Oswald; text-transform: uppercase; }
+  #price .num { position: absolute; left: 0; top: 668px; font: 400 236px/1 Oswald; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #price .cur { position: absolute; left: 4px; top: 922px; font: 300 84px/1 Oswald; text-transform: uppercase; letter-spacing: 0.04em; }
+  #price .rule { position: absolute; left: 0; top: 1056px; margin: 0; }
+  #price .cols { position: absolute; left: 0; top: 1110px; width: 840px; display: flex; gap: 0; }
+  #price .col { flex: 1; }
+  #price .col b { display: block; font: 400 128px/1 Oswald; }
+  #price .col span { display: block; font: 400 32px/1.25 Golos; color: #DCE1E6; margin-top: 12px; }
+
+  /* финал */
+  #outro { position: absolute; inset: 0; text-align: center; }
+  #outro .in { position: absolute; left: 0; right: 0; top: 400px; }
+  #outro .w { font: 300 170px/1 Oswald; letter-spacing: 0.30em; margin-right: -0.30em; }
+  #outro .p { font: 400 46px/1 Oswald; letter-spacing: 0.62em; margin: 22px -0.62em 0 0; color: #F1ECE4; }
+  #outro .l { width: 92px; height: 4px; background: var(--copper); margin: 68px auto 62px; }
+  #outro .t { font: 400 42px/1.35 Golos; color: #E8EBEE; }
+  #outro .pr { font: 500 84px/1 Oswald; text-transform: uppercase; letter-spacing: 0.02em; margin-top: 66px; }
+  #outro .s { font: 400 37px/1.4 Golos; color: #D3D9DF; margin-top: 22px; }
+  #outro .ph { font: 500 88px/1 Oswald; letter-spacing: 0.03em; margin-top: 78px; }
+  #outro .ad { font: 400 36px/1.4 Golos; color: #D3D9DF; margin-top: 56px; }
+  #outro .fine { position: absolute; left: 0; right: 0; top: 1474px; font: 400 25px/1.3 Golos; color: rgba(255, 255, 255, 0.62); }
+  .sc { display: none; }
+</style>
+
+<div id="stage">
+  <img class="fg" id="fa" alt="">
+  <div id="dim"></div>
+  <div id="scrim"></div>
+
+  <div id="brand"><i></i><span>RETAN PLAZA</span></div>
+  <div id="note">пример обстановки, визуализация</div>
+
+  <div class="sc" id="s1">
+    <div id="mark"><div class="w">RETAN</div><div class="p">PLAZA</div></div>
+    <div class="cap">
+      <div class="ey">Застройщик — Retan Group</div>
+      <div class="h s"><span class="ln"><span>Новый дом</span></span><span class="ln"><span>в центре Леваканта</span></span></div>
+    </div>
+  </div>
+
+  <div class="sc" id="s2">
+    <div class="cap">
+      <div class="ey">ул. Н. Абдуллоева · центр города</div>
+      <div class="h"><span class="ln"><span>Рядом — парк,</span></span><span class="ln"><span>стадион и лицей</span></span></div>
+      <div class="rule"></div>
+      <div class="sub">Парк Победы, лицей № 1, улица Ленина</div>
+    </div>
+  </div>
+
+  <div class="sc" id="s3">
+    <div class="cap">
+      <div class="big"><div class="n" id="n9">9</div><div class="h"><span class="ln"><span>этажей</span></span><span class="ln"><span>и мансарда</span></span></div></div>
+      <div class="rule"></div>
+      <div class="sub">Магазины и сервис — на первом этаже.<br>Два лифта.</div>
+    </div>
+  </div>
+
+  <div class="sc" id="s4">
+    <div class="plan" id="p1"><div class="im"><img src="/img/apt/b8029.webp" alt=""></div><div class="k">2-комнатная</div><div class="v">80,29<small>м²</small></div></div>
+    <div class="plan" id="p2"><div class="im"><img src="/img/apt/a35.webp" alt=""></div><div class="k">1-комнатная</div><div class="v">35,12<small>м²</small></div></div>
+    <div class="plan" id="p3"><div class="im"><img src="/img/apt/d13356.webp" alt=""></div><div class="k">4-комнатная</div><div class="v">133,56<small>м²</small></div></div>
+    <div class="cap" id="c4a">
+      <div class="ey">Квартиры</div>
+      <div class="h"><span class="ln"><span><b id="n18" style="font-weight:400">18</b> планировок</span></span></div>
+      <div class="rule"></div>
+      <div class="sub">Одно-, двух- и четырёхкомнатные</div>
+    </div>
+    <div class="cap" id="c4b">
+      <div class="ey">Площадь</div>
+      <div class="h"><span class="ln"><span>от 35 до 134 м²</span></span></div>
+      <div class="rule"></div>
+      <div class="sub">На мансардном уровне — с видом на город</div>
+    </div>
+  </div>
+
+  <div class="sc" id="s5">
+    <div id="price">
+      <div class="ey">Стоимость квартир</div>
+      <div class="from">от</div>
+      <div class="num" id="np">193 160</div>
+      <div class="cur">сомони</div>
+      <div class="rule"></div>
+      <div class="cols">
+        <div class="col"><b>0%</b><span>рассрочка<br>без переплаты</span></div>
+        <div class="col"><b>24</b><span>месяца —<br>срок рассрочки</span></div>
+        <div class="col"><b>30%</b><span>первый<br>взнос</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sc" id="s6">
+    <div class="cap">
+      <div class="ey">Сдача дома</div>
+      <div class="h"><span class="ln"><span>IV квартал</span></span><span class="ln"><span>2028</span></span></div>
+    </div>
+  </div>
+
+  <div class="sc" id="s7">
+    <div id="outro">
+      <div class="in">
+        <div class="w">RETAN</div>
+        <div class="p">PLAZA</div>
+        <div class="l"></div>
+        <div class="t">Квартиры в новом доме<br>в центре Леваканта</div>
+        <div class="pr">от 193 160 сомони</div>
+        <div class="s">рассрочка 0% до 24 месяцев · взнос от 30%</div>
+        <div class="ph">+992 93 578 5555</div>
+        <div class="s">звонок · WhatsApp</div>
+        <div class="ad">ул. Н. Абдуллоева, Левакант</div>
+      </div>
+      <div class="fine">Изображения дома и интерьеров — визуализация</div>
+    </div>
+  </div>
+</div>
+
+<script src="comp.js"></script>
+</html>

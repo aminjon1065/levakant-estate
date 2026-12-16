@@ -1,0 +1,124 @@
+<template>
+  <style>
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-cyrillic.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Oswald"; src: url("assets/fonts/oswald-latin.woff2") format("woff2"); font-weight: 200 700; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-cyrillic.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+      @font-face { font-family: "RP Golos"; src: url("assets/fonts/golos-latin.woff2") format("woff2"); font-weight: 400 900; font-style: normal; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+      #root { position: absolute; inset: 0; font-family: "RP Golos", sans-serif; color: #F7F7F5; }
+      .b-layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+      .b-d { font-family: "RP Oswald", sans-serif; font-weight: 600; text-transform: uppercase; line-height: 1; }
+      .b-k { font-family: "RP Golos", sans-serif; font-weight: 600; font-size: 31px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; }
+      .b-cu { color: #EDB582; }
+      .b-sh { text-shadow: 0 3px 26px rgba(15, 27, 40, 0.6); }
+      .b-col { position: absolute; left: 0; width: 1080px; text-align: center; }
+      .b-rule { width: 200px; height: 6px; background: #C07A3E; margin: 0 auto; }
+      .b-glow { position: absolute; background: radial-gradient(closest-side, rgba(192, 122, 62, 0.75), rgba(192, 122, 62, 0)); }
+      .b-dgw { display: inline-block; width: 0.56em; height: var(--cell); overflow: hidden; vertical-align: top; }
+      .b-dgs { display: block; }
+      .b-dgs span { display: block; height: var(--cell); line-height: var(--cell); text-align: center; }
+      .b-cm { display: inline-block; width: 0.26em; height: var(--cell); line-height: var(--cell); text-align: center; vertical-align: top; }
+      .b-sp { display: inline-block; width: 0.2em; }
+      #b-sca-g { background: linear-gradient(180deg, rgba(15,27,40,0.9) 0%, rgba(15,27,40,0.78) 30%, rgba(15,27,40,0) 47%); }
+      #b-scb-g { background: linear-gradient(90deg, rgba(15,27,40,0.93) 0%, rgba(15,27,40,0.88) 33%, rgba(15,27,40,0.62) 43%, rgba(15,27,40,0.22) 53%, rgba(15,27,40,0) 64%); }
+      #b-glow { left: -20px; top: 250px; width: 720px; height: 440px; }
+      #b-cap { position: absolute; left: 120px; top: 306px; }
+      #b-move { position: absolute; left: 120px; top: 352px; width: 430px; height: 242px; }
+      #b-digits { --cell: 242px; width: 430px; height: 242px; font-size: 220px; font-weight: 700; white-space: nowrap; }
+      #b-cap2 { position: absolute; left: 124px; top: 413px; font-size: 28px; }
+      .b-lvp { position: absolute; left: 488px; top: 306px; width: 400px; text-align: right; }
+      .b-lvcw { height: 36px; overflow: hidden; }
+      .b-lvc { height: 36px; line-height: 36px; }
+      .b-lvnw { height: 242px; overflow: hidden; margin-top: 10px; }
+      .b-lvn { height: 242px; line-height: 242px; font-size: 220px; font-weight: 700; }
+      .b-ok { vertical-align: middle; }
+      .b-fxl { position: absolute; left: 124px; width: 332px; }
+      .b-fxv { font-size: 68px; margin-top: 10px; white-space: nowrap; }
+      .b-fxl .b-k { letter-spacing: 0.07em; }
+      .b-lead { position: absolute; left: 432px; height: 4px; background: #EDB582; }
+      .b-br { position: absolute; width: 16px; border-left: 4px solid #EDB582; border-top: 4px solid #EDB582; border-bottom: 4px solid #EDB582; }
+  </style>
+  <div id="root" data-composition-id="build" data-width="1080" data-height="1920">
+    <div id="b-sca" class="b-layer" data-layout-ignore><div id="b-sca-g" class="b-layer"></div></div>
+    <div id="b-scb" class="b-layer" data-layout-ignore><div id="b-scb-in" class="b-layer"><div id="b-scb-g" class="b-layer"></div></div></div>
+    <div id="b-timer" class="b-layer">
+      <div id="b-out" class="b-layer">
+        <div id="b-glow" class="b-glow" data-layout-ignore></div>
+        <div id="b-in" class="b-layer b-sh">
+          <div id="b-cap" class="b-k b-cu">СЕКУНДОМЕР</div>
+          <div id="b-cap2" class="b-k b-cu">СЕКУНД НА СТРОЙКУ</div>
+          <div id="b-move"><div id="b-digits" class="b-d" data-layout-ignore><span class="b-dgw"><span id="b-ts" class="b-dgs"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></span></span><span class="b-cm">,</span><span class="b-dgw"><span id="b-ta" class="b-dgs"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span></span></span><span class="b-dgw"><span id="b-tb" class="b-dgs"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span></span></span></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="b-lvo" class="b-layer"><div id="b-lv" class="b-lvp b-sh">
+      <div class="b-lvcw"><div id="b-lvcs" data-layout-ignore><div class="b-k b-cu b-lvc">НИЖНИЙ УРОВЕНЬ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">ЭТАЖ</div><div class="b-k b-cu b-lvc">МАНСАРДА</div><div class="b-k b-cu b-lvc">КРЫША</div></div></div>
+      <div class="b-lvnw"><div id="b-lvns" data-layout-ignore><div class="b-d b-lvn">−1</div><div class="b-d b-lvn">1</div><div class="b-d b-lvn">2</div><div class="b-d b-lvn">3</div><div class="b-d b-lvn">4</div><div class="b-d b-lvn">5</div><div class="b-d b-lvn">6</div><div class="b-d b-lvn">7</div><div class="b-d b-lvn">8</div><div class="b-d b-lvn">9</div><div class="b-d b-lvn">М</div><div class="b-d b-lvn"><svg class="b-ok" viewBox="0 0 200 200" width="170" height="170"><polyline points="26,108 82,160 176,44" fill="none" stroke="#EDB582" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div></div>
+    </div></div>
+    <div id="b-f1" class="b-layer">
+      <div id="b-f1-out" class="b-layer">
+        <div id="b-f1-lab" class="b-fxl b-sh" style="top:1110px"><div class="b-k b-cu">МАГАЗИНЫ В ДОМЕ</div><div class="b-d b-fxv">1 647 м²</div></div>
+        <div id="b-f1-lead" class="b-lead" style="top:1168px;width:23px" data-layout-ignore></div>
+        <div id="b-f1-br" class="b-br" style="left:455px;top:1142px;height:57px" data-layout-ignore></div>
+      </div>
+    </div>
+    <div id="b-f2" class="b-layer">
+      <div id="b-f2-out" class="b-layer">
+        <div id="b-f2-lab" class="b-fxl b-sh" style="top:790px"><div class="b-k b-cu">18 ПЛАНИРОВОК</div><div class="b-d b-fxv">35–134 м²</div></div>
+        <div id="b-f2-lead" class="b-lead" style="top:848px;width:23px" data-layout-ignore></div>
+        <div id="b-f2-br" class="b-br" style="left:455px;top:577px;height:547px" data-layout-ignore></div>
+      </div>
+    </div>
+    <div id="b-f3" class="b-layer">
+      <div id="b-f3-out" class="b-layer">
+        <div id="b-f3-lab" class="b-fxl b-sh" style="top:472px"><div class="b-k b-cu">МАНСАРДА, ДО</div><div class="b-d b-fxv">133,56 м²</div></div>
+        <div id="b-f3-lead" class="b-lead" style="top:530px;width:23px" data-layout-ignore></div>
+        <div id="b-f3-br" class="b-br" style="left:455px;top:504px;height:57px" data-layout-ignore></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const B = [0.0, 0.4992, 0.9985, 1.5093, 2.0085, 2.5077, 3.007, 3.5062, 4.0054, 4.5047, 5.0039, 5.5031, 6.0024, 6.5016, 7.0008, 7.5, 7.9993, 8.4985, 8.9977, 9.497, 9.9962, 10.4954, 11.0063, 11.5055, 12.0047, 12.5039, 13.0032, 13.5024, 14.0016, 14.5009, 15.0001, 15.4993, 15.9985, 16.4978, 16.997, 17.4962, 17.9955, 18.5063, 18.9939, 19.4931, 20.004, 20.5032, 21.0024, 21.5017, 22.0009];   // доли трека, секунды ролика
+      const E = [0.265, 0.233, 0.468, 0.387, 0.413, 0.381, 0.4, 0.303, 0.286, 0.266, 0.571, 0.473, 0.454, 0.458, 0.374, 0.294, 0.261, 0.234, 0.453, 0.411, 0.391, 0.383, 0.417, 0.318, 0.31, 0.26, 1.0, 0.951, 0.817, 0.907, 0.829, 0.898, 0.784, 0.743, 0.87, 0.878, 0.82, 0.841, 0.807, 0.889, 0.83, 0.803, 0.759, 1.0, 0.862];   // бас на каждой доле, 0..1
+      const beatLen = B[1] - B[0];
+      const S = 1.514;          // сцена начинается на 1.51 с ролика; 4 мс запаса, чтобы событие на доле попадало в тот же кадр, что и удар в съёмке
+      // секундомер идёт с доли 3 (1.5093 с) до крыши на доле 15 (7.5 с): 12 долей ≈ 6 секунд
+      const H = 242, run = B[15] - S;
+      const stepped = (n) => (p) => Math.min(n, Math.floor(p * n + 1e-6)) / n;   // ровно n ступеней: цифра меняется, когда набежала следующая сотая
+      tl.fromTo("#b-in", { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "power2.out" }, 0);
+      tl.fromTo("#b-ts", { y: 0 }, { y: -6 * H, duration: run, ease: stepped(6) }, 0);
+      tl.fromTo("#b-ta", { y: 0 }, { y: -60 * H, duration: run, ease: stepped(60) }, 0);
+      tl.fromTo("#b-tb", { y: 0 }, { y: -600 * H, duration: run, ease: stepped(600) }, 0);
+      // beat-grid: уровни дома на долях 4…15 (2.0085 … 7.5 с): подпись меняется склейкой, внутри короткий толчок
+      tl.fromTo("#b-lvo", { opacity: 0 }, { opacity: 1, duration: 0.02 }, B[4] - S);
+      for (let i = 0; i < 12; i++) {
+        if (i) { tl.set("#b-lvcs", { y: -36 * i }, B[4 + i] - S); tl.set("#b-lvns", { y: -242 * i }, B[4 + i] - S); }
+        tl.fromTo("#b-lv", { scale: 1.16, opacity: 0.6 }, { scale: 1, opacity: 1, duration: 0.13, ease: "power4.out", transformOrigin: "100% 60%", immediateRender: false }, B[4 + i] - S);
+      }
+      tl.fromTo("#b-lvo", { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "power2.in", immediateRender: false }, 7.9 - S);
+      tl.fromTo("#b-digits", { scale: 1.14, color: "#F7F7F5" }, { scale: 1, color: "#EDB582", duration: 0.36, ease: "expo.out", transformOrigin: "30% 50%", immediateRender: false }, B[15] - S);   // стоп на 6,00
+      for (let i = 3; i < 16; i++) tl.fromTo("#b-glow", { opacity: 0.1 + 0.6 * E[i] }, { opacity: 0.1, duration: beatLen * 0.92, ease: "power2.out", immediateRender: false }, B[i] - 1.51);   // свечение «дышит» от баса
+      // остановленный секундомер сжимается в значок «6,00 секунд на стройку» и остаётся над выносками
+      tl.fromTo("#b-glow", { opacity: 0.1 }, { opacity: 0, duration: 0.2, immediateRender: false }, 8.0 - S);
+      tl.fromTo("#b-cap", { opacity: 1 }, { opacity: 0, duration: 0.16, ease: "power2.in" }, 8.0 - S);
+      tl.fromTo("#b-move", { y: 0, scale: 1 }, { y: -46, scale: 0.42, duration: 0.5, ease: "power2.inOut", transformOrigin: "0% 0%" }, 8.0 - S);
+      tl.fromTo("#b-cap2", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 8.5 - S);
+      tl.fromTo("#b-sca-g", { opacity: 1 }, { opacity: 0, duration: 0.4, ease: "power2.inOut" }, 8.05 - S);
+      tl.fromTo("#b-scb-in", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 8.0 - S);
+      // beat-grid: выноски через долю, снизу вверх — 8.4985 / 9.497 / 10.4954 с
+      [["b-f1", 17], ["b-f2", 19], ["b-f3", 21]].forEach(([id, b]) => {
+        tl.fromTo("#" + id + "-lab", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, B[b] - S);
+        tl.fromTo("#" + id + "-lead", { scaleX: 0 }, { scaleX: 1, duration: 0.16, ease: "power3.out", transformOrigin: "0% 50%" }, B[b] - S + 0.06);
+        tl.fromTo("#" + id + "-br", { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: "expo.out", transformOrigin: "50% 50%" }, B[b] - S + 0.14);
+        tl.fromTo("#" + id + "-out", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.14, ease: "power2.in" }, B[24] - S - 0.03);
+      });
+      // дом захлопывается на доле 24 (12.0047 с): подписи уходят, подложка гаснет
+      tl.fromTo("#b-out", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.14, ease: "power2.in" }, B[24] - S - 0.03);
+      tl.fromTo("#b-scb-g", { opacity: 1 }, { opacity: 0, duration: 0.34, ease: "power2.inOut" }, B[24] - S);
+      tl.set({}, {}, 10.99);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["build"] = tl;
+    })();
+  </script>
+</template>
