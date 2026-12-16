@@ -666,15 +666,22 @@ const description = 'Планы этажей со всеми квартирам�
     outline: none;
     box-shadow: inset 0 0 0 999px rgba(43, 85, 122, 0.3);
   }
-  .zone.is-off {
-    background: rgba(236, 237, 234, 0.78);
-  }
+  /* Статус (только при живых данных): продана и снята — план под зоной виден на ~35 %, бронь — штриховка */
   .zone.is-sold,
   .zone.is-unavailable {
-    background: rgba(236, 237, 234, 0.6);
+    background: rgba(236, 237, 234, 0.65);
   }
   .zone.is-reserved {
     background: repeating-linear-gradient(135deg, rgba(192, 122, 62, 0.34) 0 4px, transparent 4px 10px);
+  }
+  /* Фильтр (чип комнат, «Только свободные») идёт после статусов и сильнее их: сплошная заливка гасит и штриховку */
+  .zone.is-off,
+  .zone.is-off.is-reserved {
+    background: rgba(236, 237, 234, 0.88);
+  }
+  .zone.is-off.is-sold,
+  .zone.is-off.is-unavailable {
+    background: rgba(236, 237, 234, 0.94);
   }
   .zone[aria-pressed='true'] {
     background: rgba(192, 122, 62, 0.45);
@@ -695,12 +702,16 @@ const description = 'Планы этажей со всеми квартирам�
     border-color: var(--ink);
     color: #fff;
   }
-  .zlabel.is-off {
-    opacity: 0.35;
-  }
   .zlabel.is-sold:not(.is-on),
   .zlabel.is-unavailable:not(.is-on) {
     opacity: 0.35;
+  }
+  .zlabel.is-off {
+    opacity: 0.35;
+  }
+  .zlabel.is-off.is-sold,
+  .zlabel.is-off.is-unavailable {
+    opacity: 0.15;
   }
   .zlabel.is-reserved:not(.is-on) {
     border-style: dashed;
