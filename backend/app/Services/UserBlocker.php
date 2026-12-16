@@ -14,7 +14,7 @@ class UserBlocker
     public function block(User $user): void
     {
         DB::transaction(function () use ($user) {
-            $user->forceFill(['blocked_at' => now()])->save();
+            $user->forceFill(['blocked_at' => now(), 'telegram_link_hash' => null, 'telegram_link_expires_at' => null])->save();
 
             if (filled($user->telegram_chat_id)) {
                 $this->telegram->unlink($user);

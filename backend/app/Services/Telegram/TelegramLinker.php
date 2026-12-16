@@ -34,7 +34,7 @@ class TelegramLinker
                 ->lockForUpdate()
                 ->first();
 
-            if ($user === null) {
+            if ($user === null || $user->isBlocked()) {
                 return null;
             }
 

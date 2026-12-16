@@ -7,6 +7,8 @@ use App\Jobs\SendTelegram;
 use App\Models\Deal;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
@@ -121,4 +123,44 @@ it('presents the access events in Russian', function () {
 
     expect(App\Filament\Resources\Activities\ActivityPresenter::changes(Activity::where('event', 'blocked')->first()))->toBe(['Закрыл доступ'])
         ->and(App\Filament\Resources\Activities\ActivityPresenter::changes(Activity::where('event', 'unblocked')->first()))->toBe(['Открыл доступ']);
+});
+
+it('clears a pending link on block and refuses to complete it', function () {
+    $m = manager();
+    $this->actingAs(director());
+    $code = Illuminate\Support\Str::after(app(App\Services\Telegram\TelegramLinker::class)->start($m), 'start=');
+    app(App\Services\UserBlocker::class)->block($m);
+    expect($m->fresh()->telegram_link_hash)->toBeNull()->and($m->fresh()->telegram_link_expires_at)->toBeNull();
+
+    // Ссылка, выданная до блокировки и сохранённая у себя, тоже не работает.
+    $m2 = manager();
+    $code2 = Illuminate\Support\Str::after(app(App\Services\Telegram\TelegramLinker::class)->start($m2), 'start=');
+    $m2->forceFill(['blocked_at' => now()])->save();
+    expect(app(App\Services\Telegram\TelegramLinker::class)->complete($code2, '999'))->toBeNull()
+        ->and($m2->fresh()->telegram_chat_id)->toBeNull();
+});
+
+it('hides block for an admin on a director and for anyone on themselves', function () {
+    $admin = User::factory()->withMfa()->create(['role' => Role::Admin]);
+    $d = director();
+    $this->actingAs($admin);
+    livewire(EditUser::class, ['record' => $d->getRouteKey()])->assertForbidden();
+    livewire(ListUsers::class)->assertActionHidden(TestAction::make('block')->table($d));
+    livewire(EditUser::class, ['record' => $admin->getRouteKey()])->assertActionHidden('block');
+    livewire(ListUsers::class)->assertActionHidden(TestAction::make('block')->table($admin));
+
+    $this->actingAs($d);
+    livewire(EditUser::class, ['record' => $d->getRouteKey()])->assertActionHidden('block');
+    livewire(ListUsers::class)->assertActionHidden(TestAction::make('block')->table($d));
+    livewire(ListUsers::class)->assertActionVisible(TestAction::make('block')->table($admin));
+});
+
+it('bulk-deletes only users without deals', function () {
+    $seller = manager();
+    Deal::factory()->create(['manager_id' => $seller->id]);
+    $clean = manager();
+    $this->actingAs(director());
+    livewire(ListUsers::class)->selectTableRecords([$seller->getKey(), $clean->getKey()])
+        ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk());
+    expect(User::find($seller->id))->not->toBeNull()->and(User::find($clean->id))->toBeNull();
 });
