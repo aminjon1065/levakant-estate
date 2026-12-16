@@ -22,9 +22,9 @@ php artisan test                # весь набор тестов (на MySQL, 
 
 Шаблон `.env.example` по умолчанию боевой (`APP_ENV=production`, `APP_DEBUG=false`), чтобы забытая правка не открыла посетителям ошибки. Для разработки замените на `local` и `true`: только в режиме `local` работает демо-наполнение. Тесты от `APP_ENV` в `.env` не зависят (`phpunit.xml` ставит `testing`).
 
-Адрес сайта lerd — в `APP_URL` файла `.env`; админка — `/admin`. Чтобы сайт показывал живое наличие, в корневом `.env` сайта укажите `PUBLIC_CRM_API=<APP_URL>` (см. корневой `README.md`).
+Адрес сайта lerd — в `APP_URL` файла `.env`; админка — `/admin`. Чтобы сайт показывал живое наличие, в `.env` сайта (`frontend/.env`) укажите `PUBLIC_CRM_API=<APP_URL>` (см. `frontend/README.md`).
 
-`database/data/units.json` собирается из данных сайта командой `npm run units` в корне репозитория; после правки планировок пересоберите файл и снова запустите `php artisan units:import`.
+`database/data/units.json` собирается из данных сайта командой `npm run units` в папке `frontend/`; после правки планировок пересоберите файл и снова запустите `php artisan units:import`.
 
 ## Роли
 
@@ -139,7 +139,7 @@ php artisan migrate --force
 php artisan optimize
 ```
 
-Если менялись планировки на сайте: в корне репозитория `npm run units`, закоммитьте `backend/database/data/units.json`, на сервере после `git pull` — `php artisan units:import`.
+Если менялись планировки на сайте: в папке `frontend/` — `npm run units`, закоммитьте `backend/database/data/units.json`, на сервере после `git pull` — `php artisan units:import`.
 
 После смены `.env` выполните `php artisan optimize:clear && php artisan optimize` (кэш конфигурации хранит старые значения).
 

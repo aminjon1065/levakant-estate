@@ -1,0 +1,11 @@
+# зависимости и сборка
+node_modules/
+dist/
+dist-preview/
+.astro/
+
+# тяжёлые исходники, которые не нужны для сборки сайта (лежат на Mac mini, см. README → «Репозиторий»)
+assets-src/kenney-car-kit/
+assets-src/kenney_car-kit.zip
+assets-src/lowpoly-cars/
+hf-src/

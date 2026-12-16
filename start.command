@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Запуск сайта на этом компьютере: двойной щелчок по файлу. Откроется окно Терминала и браузер с сайтом.
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/frontend"
 # Astro нужен Node.js не старше 22.23.4; если установлен fnm — берём версию из файла .node-version
 if command -v fnm >/dev/null 2>&1; then eval "$(fnm env 2>/dev/null)"; fnm use --install-if-missing >/dev/null 2>&1 || fnm use 22 >/dev/null 2>&1; fi
 if ! command -v node >/dev/null 2>&1; then echo "Не найден Node.js. Установите его с https://nodejs.org и запустите файл ещё раз."; read -k 1; exit 1; fi
