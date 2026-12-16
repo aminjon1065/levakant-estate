@@ -23,6 +23,8 @@ const start = floors.find((f) => f.key === '5') ?? floors[floors.length - 1];
 const startPrice = price(l.total, start.plan);
 const side = sideText(l);
 const maxMonths = Math.max(...INSTALLMENT.months);
+// Сайт собран с адресом сервера: пометку «уточняйте» показываем, только если данные так и не пришли
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 // Коды помещений этой планировки на каждом этаже: по ним скрипт берёт наличие с сервера
 const codesOn = (f: (typeof floors)[number]) => zones[f.plan].flatMap((z, i) => (z.id === l.id ? [unitCode(f.key, i)] : [])).join(',');
 
@@ -119,7 +121,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
           <div class="ap__price">
             <div class="ap__price-n" data-price-n><span class="num" data-out="price">{fmt(startPrice)}</span><span data-cur> сомони</span></div>
             <div class="ap__price-s"><span data-out="floorname">{start.title}</span><span data-pxm-wrap> · <span data-out="pxm">{fmt(PLANS[start.plan].pxm)}</span> сомони за м²</span></div>
-            <div class="ap__price-c" data-out="pricenote">{INVENTORY_NOTE}</div>
+            <div class="ap__price-c" data-out="pricenote" hidden={hasApi}>{INVENTORY_NOTE}</div>
           </div>
         </section>
 
@@ -321,7 +323,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
 <script>
   import { BASE, page, param, fmt, wa, favs, toggleFav } from '../../scripts/common';
   import { fallbackInventory, loadInventory, layoutOnFloor, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
-  import { countFree, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm } from '../../scripts/etazh-view';
+  import { clampDown, countFree, downSlider, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm } from '../../scripts/etazh-view';
 
   const root = document.querySelector<HTMLElement>('[data-apt]');
   if (root) {
@@ -352,7 +354,9 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     const barMonth = document.querySelector<HTMLElement>('[data-bar-month]')!;
 
     // Первая отрисовка — по данным сборки (как раньше); живые данные перерисуют страницу на месте
-    const state = { floor: root.dataset.floor!, term: Math.max(...fallbackInventory().installment.months) as number | null, down: Number(range.value), touched: false, inv: fallbackInventory() as Inventory };
+    const state = { floor: root.dataset.floor!, term: Math.max(...fallbackInventory().installment.months) as number | null, down: Number(range.value), touched: false, termTouched: false, settled: false, inv: fallbackInventory() as Inventory };
+
+    const waitLive = all('pricenote')[0].hidden;
 
     /** Сроки, минимальный взнос и скидка — из условий сервера (или сборки). Кнопки сроков перерисовываются только при смене набора. */
     function applyInstallment() {
@@ -360,10 +364,12 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       const months = [...inst.months].sort((x, y) => x - y);
       set('discount', String(inst.fullPayDiscount));
       set('maxterm', months.length ? monthsGen(months[months.length - 1]) : '—');
-      range.min = String(inst.downMin);
-      state.down = state.touched ? Math.max(state.down, inst.downMin) : inst.downMin;
+      const sl = downSlider(inst.downMin);
+      range.min = String(sl.min);
+      range.step = String(sl.step);
+      state.down = state.touched ? clampDown(state.down, inst.downMin) : sl.min;
       range.value = String(state.down);
-      state.term = pickTerm(months, state.term);
+      state.term = pickTerm(months, state.term, state.termTouched);
       const key = months.join(',');
       if (termsEl.dataset.key !== key) {
         termsEl.dataset.key = key;
@@ -413,7 +419,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       priceN.classList.toggle('is-muted', soldOut);
       const noteEl = all('pricenote')[0];
       noteEl.textContent = soldOut ? SOLD_NOTE : INVENTORY_NOTE;
-      noteEl.hidden = inv.live && !soldOut;
+      noteEl.hidden = soldOut ? false : inv.live || (waitLive && !state.settled);
       setMoney('price', price);
       set('floorname', floorTitle);
       pxmWrap.hidden = rate === null;
@@ -473,6 +479,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-term]');
       if (!b) return;
       state.term = Number(b.dataset.term);
+      state.termTouched = true;
       paint();
     });
     range.addEventListener('input', () => {
@@ -491,6 +498,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     paint();
     loadInventory().then((inv) => {
       state.inv = inv;
+      state.settled = true;
       applyInstallment();
       paint();
     });

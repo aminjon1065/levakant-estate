@@ -1,5 +1,5 @@
 import { fallbackInventory, parseInventory } from '../../src/scripts/inventory';
-import { countFree, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm, unitView, zoneClass } from '../../src/scripts/etazh-view';
+import { countFree, installmentFor, clampDown, downSlider, lowestPrice, monthsGen, monthsLabel, pickTerm, unitView, zoneClass } from '../../src/scripts/etazh-view';
 
 const live = parseInventory({
   installment: { down_min: 30, months: [6, 12, 18, 24], full_pay_discount: 5 },
@@ -56,8 +56,11 @@ test('самая низкая цена среди помещений, незав
 });
 
 test('срок: выбор пользователя сохраняется, иначе самый длинный', () => {
-  expect(pickTerm([24, 6, 12], 12)).toBe(12);
-  expect(pickTerm([6, 12], 24)).toBe(12);
+  expect(pickTerm([24, 6, 12], 12, true)).toBe(12);
+  expect(pickTerm([6, 12], 24, true)).toBe(12);
+  expect(pickTerm([12, 24, 36], 24)).toBe(36);
+  expect(pickTerm([12, 24, 36], 24, true)).toBe(24);
+  expect(pickTerm([12, 24], 36, true)).toBe(24);
   expect(pickTerm([6, 12], null)).toBe(12);
   expect(pickTerm([], 24)).toBeNull();
 });
@@ -68,4 +71,14 @@ test('месяцы в родительном падеже для «до N»', ()
   expect(monthsGen(11)).toBe('11 месяцев');
   expect(monthsGen(21)).toBe('21 месяца');
   expect(monthsGen(24)).toBe('24 месяцев');
+});
+
+test('ползунок взноса: 100% достижимо при любом минимуме', () => {
+  expect(downSlider(30)).toEqual({ min: 30, step: 5 });
+  expect(downSlider(33)).toEqual({ min: 33, step: 1 });
+  expect(downSlider(100)).toEqual({ min: 100, step: 5 });
+  expect(downSlider(1)).toEqual({ min: 1, step: 1 });
+  expect(clampDown(30, 33)).toBe(33);
+  expect(clampDown(150, 30)).toBe(100);
+  expect(clampDown(50, 30)).toBe(50);
 });

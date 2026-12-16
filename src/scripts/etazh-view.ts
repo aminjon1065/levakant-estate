@@ -48,8 +48,19 @@ export function lowestPrice(inv: Inventory, codes: string[], floorKey: string, t
   return prices.length ? Math.min(...prices) : null;
 }
 
-/** Срок рассрочки: выбор пользователя, если он ещё есть в списке, иначе самый длинный. */
-export function pickTerm(months: number[], current: number | null): number | null {
+/** Срок рассрочки: выбор пользователя, если он был и срок ещё предлагается, иначе самый длинный. */
+export function pickTerm(months: number[], current: number | null, touched = false): number | null {
   if (!months.length) return null;
-  return current !== null && months.includes(current) ? current : Math.max(...months);
+  return touched && current !== null && months.includes(current) ? current : Math.max(...months);
+}
+
+/** Настройка ползунка первого взноса: шаг 5, но 100% достижимо всегда. */
+export function downSlider(downMin: number): { min: number; step: number } {
+  const min = Math.min(Math.max(Math.round(downMin), 0), 100);
+  return { min, step: (100 - min) % 5 === 0 ? 5 : 1 };
+}
+
+/** Значение взноса в границах ползунка. */
+export function clampDown(value: number, downMin: number): number {
+  return Math.min(100, Math.max(value, downSlider(downMin).min));
 }

@@ -8,6 +8,8 @@ import { fmt, area } from '../../lib/format';
 import { INVENTORY_NOTE } from '../../scripts/inventory';
 import { monthsLabel } from '../../scripts/etazh-view';
 
+// Сайт собран с адресом сервера: пометку «уточняйте» показываем, только если данные так и не пришли
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 const START = '5';
 const planKeys: PlanKey[] = ['typ', 'f9', 'ph'];
 const plans = planKeys.map((key) => {
@@ -148,7 +150,7 @@ const description = 'Планы этажей со всеми квартирам�
             </div>
           ))
         }
-        <p class="pk__plan-n" data-out="note">{INVENTORY_NOTE}</p>
+        <p class="pk__plan-n" data-out="note" hidden={hasApi}>{INVENTORY_NOTE}</p>
         <div class="pk__plan-f">
           <span class="eyebrow">↓ Улица Н. Абдуллоева</span>
           <span class="pk__scale" aria-hidden="true"><i></i>10 м</span>
@@ -237,7 +239,9 @@ const description = 'Планы этажей со всеми квартирам�
       filter: {} as Record<string, string>,
       inv: fallbackInventory() as Inventory,
       freeOnly: false,
+      settled: false,
     };
+    const waitLive = out('note').hidden;
     const STATUS_CLASSES = ['is-reserved', 'is-sold', 'is-unavailable'];
     const NO_PRICE = 'по запросу';
     /** Показать значение; null — «по запросу» (или «—») без единицы измерения. */
@@ -296,7 +300,7 @@ const description = 'Планы этажей со всеми квартирам�
       const freeBtn = chips.querySelector<HTMLButtonElement>('[data-free-only]')!;
       freeBtn.hidden = !inv.live;
       freeBtn.setAttribute('aria-pressed', String(state.freeOnly && inv.live));
-      out('note').hidden = inv.live;
+      out('note').hidden = inv.live || (waitLive && !state.settled);
 
       const cur = zonesAll[idx].dataset;
       out('floor').textContent = state.title;
@@ -448,8 +452,8 @@ const description = 'Планы этажей со всеми квартирам�
 
     // Живые данные приходят позже и перерисовывают страницу на месте
     loadInventory().then((inv) => {
-      if (!inv.live) return;
-      state.inv = inv;
+      state.settled = true;
+      if (inv.live) state.inv = inv;
       paint(false);
     });
   }
