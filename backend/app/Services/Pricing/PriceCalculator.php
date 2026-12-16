@@ -14,15 +14,24 @@ class PriceCalculator
      */
     public function price(Unit $unit): ?int
     {
-        if ($unit->custom_price !== null) {
-            return (int) $unit->custom_price;
-        }
-
         // Ставка читается из БД: после сохранения FloorRate связи могут быть устаревшими.
         $rate = FloorRate::query()
             ->where('floor_id', $unit->floor_id)
             ->where('unit_type', $unit->type->value)
             ->value('rate_per_m2');
+
+        return $this->compute($unit, $rate === null ? null : (int) $rate, $unit->custom_price);
+    }
+
+    /**
+     * Чистый расчёт для заданных ставки и своей цены; читает только коэффициент террасы.
+     * Используется и для реальной цены, и для предпросмотра.
+     */
+    public function compute(Unit $unit, ?int $rate, ?int $customPrice): ?int
+    {
+        if ($customPrice !== null) {
+            return (int) $customPrice;
+        }
 
         if ($rate === null) {
             return null;
