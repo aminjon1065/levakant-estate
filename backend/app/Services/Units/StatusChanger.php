@@ -34,16 +34,21 @@ class StatusChanger
             throw StatusTransitionNotAllowed::between($from, $to);
         }
 
-        DB::transaction(function () use ($unit, $to, $by, $reason, $from) {
-            $unit->status = $to;
-            $unit->save();
+        DB::transaction(fn () => $this->apply($unit, $to, $by, $reason));
+    }
 
-            activity()
-                ->performedOn($unit)
-                ->causedBy($by)
-                ->event('status_changed')
-                ->withProperties(['from' => $from->value, 'to' => $to->value, 'reason' => $reason])
-                ->log("Статус: {$from->label()} → {$to->label()}");
-        });
+    /** Без таблицы ручных переходов: вызывают сервисы броней и сделок, которые сами проверили право. */
+    public function apply(Unit $unit, UnitStatus $to, ?User $by, string $reason): void
+    {
+        $from = $unit->status;
+        $unit->status = $to;
+        $unit->save();
+
+        activity()
+            ->performedOn($unit)
+            ->causedBy($by)
+            ->event('status_changed')
+            ->withProperties(['from' => $from->value, 'to' => $to->value, 'reason' => $reason])
+            ->log("Статус: {$from->label()} → {$to->label()}");
     }
 }

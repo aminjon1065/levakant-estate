@@ -6,6 +6,8 @@ use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Enums\Role;
 use App\Exceptions\ActionRefused;
+use App\Enums\BookingStatus;
+use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Lead;
 use App\Models\User;
@@ -83,5 +85,30 @@ class LeadFunnel
             $lead->setRawAttributes($fresh->getAttributes(), true);
             $lead->unsetRelation('client');
         });
+    }
+
+    /** Вызывается внутри транзакции брони: открытые заявки клиента становятся «Бронь». */
+    public function onBooked(Client $client): void
+    {
+        $leads = Lead::where('client_id', $client->id)->lockForUpdate()->get();
+        foreach ($leads as $lead) {
+            if ($lead->status->isOpen()) {
+                $lead->update(['status' => LeadStatus::Booked]);
+            }
+        }
+    }
+
+    /** Вызывается внутри транзакции после закрытия брони; если других активных броней нет, заявки возвращаются в работу. */
+    public function onBookingClosed(Client $client): void
+    {
+        $hasActive = Booking::where('client_id', $client->id)->where('status', BookingStatus::Active->value)->exists();
+        if ($hasActive) {
+            return;
+        }
+
+        $leads = Lead::where('client_id', $client->id)->where('status', LeadStatus::Booked->value)->lockForUpdate()->get();
+        foreach ($leads as $lead) {
+            $lead->update(['status' => LeadStatus::InProgress]);
+        }
     }
 }

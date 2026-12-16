@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\Role;
+use App\Models\Booking;
 use App\Models\Client;
 use App\Models\User;
 
@@ -17,6 +18,16 @@ class SalesAccess
         return match ($user->role) {
             Role::Director => true,
             Role::Manager => $client->manager_id === null || $client->manager_id === $user->id,
+            default => false,
+        };
+    }
+
+    /** Руководитель — любую бронь, менеджер — бронь своего клиента. */
+    public static function canManageBooking(User $user, Booking $booking): bool
+    {
+        return match ($user->role) {
+            Role::Director => true,
+            Role::Manager => $booking->client->manager_id === $user->id,
             default => false,
         };
     }

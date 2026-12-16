@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\Activities;
 
+use App\Enums\BookingStatus;
+use App\Enums\DepositMethod;
 use App\Enums\LeadStatus;
 use App\Enums\LeadType;
 use App\Enums\LostReason;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
 use App\Filament\Resources\Units\Schemas\UnitHistory;
+use App\Models\Booking;
 use App\Models\Client;
 use App\Models\FloorRate;
 use App\Models\Lead;
@@ -55,6 +58,15 @@ class ActivityPresenter
         'showing_at' => 'Показ',
     ];
 
+    private const BOOKING_LABELS = [
+        'status' => 'Статус',
+        'expires_at' => 'Срок брони',
+        'deposit_amount' => 'Задаток',
+        'deposit_date' => 'Дата задатка',
+        'deposit_method' => 'Способ задатка',
+        'close_reason' => 'Причина закрытия',
+    ];
+
     /** @return array<class-string, string> */
     public static function typeLabels(): array
     {
@@ -65,6 +77,7 @@ class ActivityPresenter
             User::class => 'Пользователь',
             Client::class => 'Клиент',
             Lead::class => 'Заявка',
+            Booking::class => 'Бронь',
         ];
     }
 
@@ -98,6 +111,9 @@ class ActivityPresenter
         if ($subject instanceof Lead) {
             return 'Заявка №'.$subject->id;
         }
+        if ($subject instanceof Booking) {
+            return 'Бронь №'.$subject->id.', '.($subject->unit?->code ?? '—');
+        }
         if ($subject instanceof Project) {
             return 'Условия рассрочки';
         }
@@ -116,6 +132,12 @@ class ActivityPresenter
 
             return ["Статус: {$from} → {$to}"];
         }
+        if ($activity->event === 'extended') {
+            $from = self::plain($activity->properties['from'] ?? null, 'expires_at');
+            $to = self::plain($activity->properties['to'] ?? null, 'expires_at');
+
+            return ["Срок брони: {$from} → {$to}"];
+        }
         if ($activity->event === 'password_changed') {
             return ['Пароль изменён'];
         }
@@ -125,7 +147,8 @@ class ActivityPresenter
 
         $new = $activity->properties['attributes'] ?? [];
         $old = $activity->properties['old'] ?? [];
-        $skipStatus = $class === Unit::class && self::hasStatusEvent($activity);
+        $skipStatus = $class === Unit::class && self::hasCompanionEvent($activity, 'status', 'status_changed');
+        $skipExpires = $class === Booking::class && self::hasCompanionEvent($activity, 'expires_at', 'extended');
 
         $lines = [];
         foreach ($new as $field => $value) {
@@ -136,9 +159,13 @@ class ActivityPresenter
                 User::class => self::USER_LABELS[$field] ?? null,
                 Client::class => self::CLIENT_LABELS[$field] ?? null,
                 Lead::class => self::LEAD_LABELS[$field] ?? null,
+                Booking::class => self::BOOKING_LABELS[$field] ?? null,
                 default => null,
             };
-            if ($label === null || ($skipStatus && $field === 'status')) {
+            if ($label === null || ($skipStatus && $field === 'status') || ($skipExpires && $field === 'expires_at')) {
+                continue;
+            }
+            if ($class === Booking::class && $value === null && ! array_key_exists($field, $old)) {
                 continue;
             }
             $from = array_key_exists($field, $old) ? self::value($class, $field, $old[$field]) : '—';
@@ -150,7 +177,7 @@ class ActivityPresenter
 
     public static function reason(Activity $activity): ?string
     {
-        $reason = $activity->event === 'status_changed' ? ($activity->properties['reason'] ?? null) : null;
+        $reason = in_array($activity->event, ['status_changed', 'extended'], true) ? ($activity->properties['reason'] ?? null) : null;
 
         return $reason === null || $reason === '' ? null : (string) $reason;
     }
@@ -171,14 +198,23 @@ class ActivityPresenter
                 'lost_reason' => LostReason::tryFrom((string) $value)?->label() ?? '—',
                 default => self::plain($value, $field),
             },
+            Booking::class => match ($field) {
+                'status' => BookingStatus::tryFrom((string) $value)?->label() ?? '—',
+                'deposit_method' => DepositMethod::tryFrom((string) $value)?->label() ?? '—',
+                'deposit_amount' => $value === null ? '—' : Money::format((int) $value),
+                default => self::plain($value, $field),
+            },
             default => self::plain($value),
         };
     }
 
     private static function plain(mixed $value, ?string $field = null): string
     {
-        if (in_array($field, ['next_contact_at', 'showing_at'], true) && $value !== null && $value !== '') {
+        if (in_array($field, ['next_contact_at', 'showing_at', 'expires_at'], true) && $value !== null && $value !== '') {
             return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y H:i');
+        }
+        if ($field === 'deposit_date' && $value !== null && $value !== '') {
+            return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y');
         }
         return $value === null || $value === '' ? '—' : (string) $value;
     }
@@ -194,15 +230,15 @@ class ActivityPresenter
         return $value === null || $value === '' ? '—' : (string) $value;
     }
 
-    /** Смена статуса пишется и как поле, и как событие с причиной — поле не дублируем. */
-    private static function hasStatusEvent(Activity $activity): bool
+    /** Поле пишется и как поле, и как событие с причиной — в поле его не дублируем. */
+    private static function hasCompanionEvent(Activity $activity, string $field, string $event): bool
     {
-        if ($activity->event === 'status_changed' || ! isset(($activity->properties['attributes'] ?? [])['status'])) {
+        if ($activity->event !== 'updated' || ! isset(($activity->properties['attributes'] ?? [])[$field])) {
             return false;
         }
 
         return Activity::query()
-            ->where('event', 'status_changed')
+            ->where('event', $event)
             ->where('subject_type', $activity->subject_type)
             ->where('subject_id', $activity->subject_id)
             ->where('created_at', $activity->created_at)
