@@ -130,3 +130,25 @@ it('refuses bad console input', function () {
     $this->artisan('crm:user', ['email' => 'b@retan.test'])->expectsQuestion('Пароль', 'short')->assertFailed();
     expect(User::count())->toBe(1);
 });
+
+it('does not let an admin bulk-delete a director', function () {
+    $this->actingAs(User::factory()->create(['role' => Role::Admin]));
+    $d = User::factory()->withMfa()->create(['role' => Role::Director]);
+    $m = User::factory()->create(['role' => Role::Manager]);
+    livewire(ListUsers::class)->callTableBulkAction('delete', [$d, $m]);
+    expect(User::find($d->id))->not->toBeNull();
+});
+
+it('does not let a director bulk-delete themself', function () {
+    $me = User::factory()->withMfa()->create(['role' => Role::Director]);
+    $m = User::factory()->create(['role' => Role::Manager]);
+    $this->actingAs($me);
+    livewire(ListUsers::class)->callTableBulkAction('delete', [$me, $m]);
+    expect(User::find($me->id))->not->toBeNull();
+});
+
+it('does not seed demo users outside local', function () {
+    $this->app['env'] = 'production';
+    (new \Database\Seeders\DemoUsersSeeder)->run();
+    expect(User::count())->toBe(0);
+});

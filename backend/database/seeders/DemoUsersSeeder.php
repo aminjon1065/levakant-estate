@@ -10,6 +10,11 @@ class DemoUsersSeeder extends Seeder
 {
     public function run(): void
     {
+        // Известные пароли — только для локальной разработки.
+        if (! app()->environment('local')) {
+            return;
+        }
+
         foreach ([
             ['director@retan.test', 'Руководитель', Role::Director],
             ['manager@retan.test', 'Менеджер', Role::Manager],
