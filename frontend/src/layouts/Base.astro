@@ -37,6 +37,14 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
   <body class:list={[{ 'has-bar': bar, 'tone-dark': dark }]}>
     <slot />
     {hasApi && <LeadModal />}
+    {
+      hasApi && (
+        <script>
+          import { installWaTracking } from '../scripts/wa-track';
+          installWaTracking((import.meta.env.PUBLIC_CRM_API ?? '').trim());
+        </script>
+      )
+    }
     <script>
       // Блоки с классом rv плавно появляются, когда до них долистали
       const els = document.querySelectorAll('.rv');

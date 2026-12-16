@@ -223,7 +223,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
               </button>
             )
           }
-          <a class:list={['btn', hasApi ? 'btn--line' : 'btn--ink ap__book']} href={waLink(bookText)} rel="noopener" data-out="book">
+          <a class:list={['btn', hasApi ? 'btn--line' : 'btn--ink ap__book']} href={waLink(bookText)} rel="noopener" data-out="book" data-layout={l.id}>
             <span>Забронировать в WhatsApp</span>
             <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
           </a>
@@ -333,7 +333,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       <b><span data-out="barprice">{fmt(startPrice)}</span><span data-cur> сомони</span></b>
       <span data-bar-month>от <span data-out="barmonth">{fmt(monthly(startPrice))}</span> в месяц</span>
     </div>
-    <a class="btn btn--white" href={waLink(bookText)} rel="noopener" data-out="book2">Забронировать</a>
+    <a class="btn btn--white" href={waLink(bookText)} rel="noopener" data-out="book2" data-layout={l.id}>Забронировать</a>
   </div>
 </Base>
 
@@ -485,6 +485,11 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       const book = wa(`Здравствуйте! Хочу забронировать квартиру в Retan Plaza: ${kind}, ${area} м², ${place}${floorTitle}.${priceText}`);
       href('book', book);
       href('book2', book);
+      // Код клика WhatsApp: к какой квартире относится бронь (первая свободная этажа)
+      all('book').concat(all('book2')).forEach((el) => {
+        if (code) el.dataset.unit = code;
+        else delete el.dataset.unit;
+      });
       href('back', page('etazh/', `#f=${state.floor}&a=${id}`));
       const link = location.href.split('#')[0] + '#f=' + state.floor;
       const shareCost = price === null || soldOut ? '' : `, ${fmt(price)} сомони`;
