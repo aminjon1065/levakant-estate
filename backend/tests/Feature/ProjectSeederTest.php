@@ -37,3 +37,18 @@ it('is idempotent', function () {
     $this->seed(ProjectSeeder::class);
     expect(Project::count())->toBe(1)->and(Floor::count())->toBe(11);
 });
+
+it('does not overwrite director edits when re-run', function () {
+    $p = Project::current();
+    $p->floors()->where('key', '5')->first()->rates()->where('unit_type', UnitType::Apartment->value)->update(['rate_per_m2' => 7000]);
+    $p->update(['installment_months' => [12, 36], 'installment_down_min' => 40, 'full_pay_discount' => 7, 'terrace_coef' => 0.5]);
+
+    $this->seed(ProjectSeeder::class);
+
+    $p = Project::current();
+    expect($p->floors()->where('key', '5')->first()->rate(UnitType::Apartment))->toBe(7000)
+        ->and($p->installment_months)->toBe([12, 36])
+        ->and($p->installment_down_min)->toBe(40)
+        ->and($p->full_pay_discount)->toBe(7)
+        ->and((float) $p->terrace_coef)->toBe(0.5);
+});

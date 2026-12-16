@@ -13,7 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Доверенные прокси (IP/CIDR через запятую или *); пусто — не доверяем никому.
+        $trusted = trim((string) env('TRUSTED_PROXIES', ''));
+        if ($trusted !== '') {
+            $middleware->trustProxies(at: $trusted === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $trusted)))));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -10,7 +10,8 @@ class ProjectSeeder extends Seeder
 {
     public function run(): void
     {
-        $project = Project::updateOrCreate(
+        // Настройки проекта задаёт руководитель в админке: повторный запуск их не трогает.
+        $project = Project::firstOrCreate(
             ['slug' => config('crm.project')],
             [
                 'name' => 'Retan Plaza',
@@ -43,7 +44,8 @@ class ProjectSeeder extends Seeder
             );
 
             $type = $apartmentRate === null ? UnitType::Commercial : UnitType::Apartment;
-            $floor->rates()->updateOrCreate(
+            // Ставки — правка руководителя: только создаём недостающие, существующие не перезаписываем.
+            $floor->rates()->firstOrCreate(
                 ['unit_type' => $type->value],
                 ['rate_per_m2' => $apartmentRate],
             );

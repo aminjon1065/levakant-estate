@@ -1,58 +1,157 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Retan CRM — сервер продаж Retan Plaza
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 13 + Filament 5: админка продаж (шахматка, цены, рассрочка, пользователи, журнал) и открытый API наличия для сайта. Сайт (Astro, статический) лежит в корне репозитория и читает `GET /api/v1/inventory`. Описание системы и решения — `../docs/superpowers/specs/2026-12-16-sales-system-design.md`.
 
-## About Laravel
+Минимальные версии: PHP 8.3 (локально стоит 8.5, но код и зависимости должны работать на 8.3: не используйте синтаксис и функции только для 8.4+), MySQL 8. В `composer.json` PHP закреплён как `8.3.0` (`config.platform`), поэтому `composer` подбирает пакеты, которые работают на 8.3.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Запуск локально (lerd)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Нужен [lerd](https://github.com/geodro/lerd) с сервисом `mysql` (в нём базы `retan_crm` и `retan_crm_testing`). Команды PHP и Composer запускайте в `backend/` — шимы lerd сами идут в контейнер.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cd backend
+composer install
+cp .env.example .env            # затем php artisan key:generate
+php artisan key:generate
+php artisan migrate
+php artisan db:seed --class=ProjectSeeder
+php artisan units:import        # 18 планировок × этажи → помещения из database/data/units.json
+php artisan crm:user you@example.com --role=director   # спросит пароль
+php artisan test                # весь набор тестов (на MySQL, не на SQLite)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Адрес сайта lerd — в `APP_URL` файла `.env`; админка — `/admin`. Чтобы сайт показывал живое наличие, в корневом `.env` сайта укажите `PUBLIC_CRM_API=<APP_URL>` (см. корневой `README.md`).
 
-## Contributing
+`database/data/units.json` собирается из данных сайта командой `npm run units` в корне репозитория; после правки планировок пересоберите файл и снова запустите `php artisan units:import`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Роли
 
-## Code of Conduct
+- **Руководитель (`director`)** — всё: шахматка и список помещений, смена статусов, цены, ставки за м² по этажам и условия рассрочки («Цены и условия»), массовое изменение цен, журнал действий, пользователи. Единственная роль, которая меняет цены и статусы. Двухфакторный вход обязателен: при первом входе руководителя приложение направляет в профиль, где нужно подключить приложение-аутентификатор (и сохранить коды восстановления); пока это не сделано, остальная админка недоступна.
+- **Менеджер (`manager`)** — смотрит шахматку и помещения, но ничего не меняет (в этапе 1; заявки и брони появятся в этапе 2). Журнал, цены и настройки рассрочки ему недоступны.
+- **Администратор (`admin`)** — только пользователи (создание, изменение, удаление). К продажам доступа нет: после входа его перенаправляют в раздел «Пользователи».
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Развёртывание на Hostinger
 
-## Security Vulnerabilities
+Hostinger не держит постоянных процессов, поэтому очередь разбирается задачей планировщика раз в минуту, а планировщик запускает cron.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 1. Подготовка
 
-## License
+1. Создайте поддомен для админки, например `crm.<домен>`, и укажите его корнем папку **`backend/public`** (а не корень репозитория).
+2. В панели Hostinger выберите PHP не ниже **8.3** (Дополнительно → Конфигурация PHP). Расширения (по `composer check-platform-reqs --no-dev`): `ctype`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `json`, `libxml`, `mbstring`, `openssl`, `pcre`, `session`, `tokenizer`, `xmlreader`, `zip` (нужно резервным копиям), плюс `pdo_mysql` для базы.
+3. Создайте базу MySQL и пользователя. Из приложения база доступна по **`127.0.0.1:3306`** (адрес вида `srvNNNN.hstgr.io` нужен только для подключений снаружи).
+4. Выложите репозиторий на сервер (по SSH `git clone` в папку выше `public_html`, либо через Git в панели) и войдите по SSH.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 2. Проверка совместимости
+
+Перед установкой (и после каждого обновления зависимостей):
+
+```bash
+cd ~/<путь>/backend
+php -v                           # должна быть версия 8.3 или новее
+composer check-platform-reqs --no-dev   # все строки должны быть success
+```
+
+Если в SSH `php -v` показывает старую версию, а в панели выбрана 8.3, вызывайте PHP по полному пути. Найти его: `ls /opt/alt/` (папки вида `php83`) и `which -a php`; обычно это `/opt/alt/php83/usr/bin/php`. Тогда все команды ниже — `/opt/alt/php83/usr/bin/php artisan …`, и в cron — тот же путь.
+
+### 3. Установка
+
+```bash
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+```
+
+Откройте `.env` и заполните (подсказки — в комментариях `.env.example`):
+
+| Ключ | Что |
+| --- | --- |
+| `APP_ENV=production`, `APP_DEBUG=false` | рабочий режим, ошибки посетителям не показываются |
+| `APP_KEY` | создаёт `key:generate`; **сохраните копию отдельно** — без него не расшифровать данные, закрытые ключом приложения (в том числе секреты двухфакторного входа) |
+| `APP_URL=https://crm.<домен>` | адрес админки |
+| `SESSION_SECURE_COOKIE=true` | cookie входа только по https |
+| `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | база MySQL |
+| `SITE_URL` | адрес сайта, например `https://retanplaza.tj` |
+| `SITE_ORIGINS` | адреса сайта, которым разрешено читать API (CORS), через запятую: `https://retanplaza.tj,https://www.retanplaza.tj` |
+| `CRM_PROJECT=retan-plaza` | проект (дом) в базе |
+| `BACKUP_DISKS` | диски резервных копий через запятую (по умолчанию `local`) |
+| `BACKUP_ARCHIVE_PASSWORD`, `BACKUP_NOTIFY_EMAIL` | пароль архива и почта для уведомлений о копиях (см. ниже) |
+| `TRUSTED_PROXIES` | пусто, пока перед сервером нет своего прокси/CDN |
+| `MAIL_*` | SMTP почты домена — нужен для уведомлений о копиях |
+
+Дальше:
+
+```bash
+php artisan migrate --force
+php artisan db:seed --class=ProjectSeeder --force
+php artisan units:import
+php artisan crm:user <почта> --role=director     # спросит пароль
+php artisan storage:link                         # планы лотов из storage/app/public доступны по /storage
+php artisan optimize
+```
+
+`ProjectSeeder` и `units:import` можно запускать повторно, они не затирают правки руководителя: проект, ставки за м² и условия рассрочки создаются только если их нет, а импорт обновляет лишь размеры и расположение квартир (площадь, планировку, сторону, позицию), но не цены, статусы и новые поля. Команда `units:import` в конце печатает отчёт (создано, обновлено, без изменений, пропавшие из файла).
+
+**Первый вход руководителя:** откройте `https://crm.<домен>/admin`, войдите созданными почтой и паролем — система потребует настроить двухфакторный вход (приложение-аутентификатор: Google Authenticator, Authy и т. п.). Сохраните коды восстановления.
+
+### 4. Cron (планировщик и очередь)
+
+В панели Hostinger: Дополнительно → Cron-задачи → добавить задачу «каждую минуту» с командой:
+
+```
+* * * * * cd ~/<путь-до-репозитория>/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Если нужен полный путь к PHP (см. шаг 2), замените `php` на `/opt/alt/php83/usr/bin/php`. Путь к домашней папке проверьте командой `pwd` в SSH (например `/home/u123456789/domains/<домен>/…`) и подставьте вместо `~/<путь…>`.
+
+Планировщик (`routes/console.php`, время — `Asia/Dushanbe`) выполняет:
+
+| Когда | Что |
+| --- | --- |
+| каждую минуту | `queue:work --stop-when-empty --max-time=50` — разобрать очередь (`database`), без наложения запусков |
+| 03:00 | `backup:run` — резервная копия |
+| 03:30 | `backup:clean` — удалить копии старше срока хранения |
+
+`activitylog:clean` в расписании **нет и не должно быть**: журнал действий хранится всегда. Чтобы случайный запуск этой команды вручную ничего не стёр, в `config/activitylog.php` стоит `delete_records_older_than_days = 36500` (100 лет).
+
+### 5. Обновление
+
+```bash
+cd ~/<путь>/backend
+git pull
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan optimize
+```
+
+Если менялись планировки на сайте: в корне репозитория `npm run units`, закоммитьте `backend/database/data/units.json`, на сервере после `git pull` — `php artisan units:import`.
+
+После смены `.env` выполните `php artisan optimize:clear && php artisan optimize` (кэш конфигурации хранит старые значения).
+
+## Резервные копии
+
+Копия — один zip: дамп базы и папка `storage/app/public` (планы лотов). Код хранится в git, `.env` в копию не попадает (храните его отдельно). Копия создаётся в 03:00, копии старше 30 дней удаляются в 03:30 (`backup.cleanup` в `config/backup.php`; вторая очистка по размеру — 5000 МБ).
+
+- Куда: диски из `BACKUP_DISKS` (через запятую). `local` — это `storage/app/private/Retan CRM/`; из интернета он недоступен (корень сайта — только `backend/public`). Копия на том же сервере не спасает от потери сервера, поэтому добавьте второй диск вне него: S3-совместимое хранилище (диск `s3` в `config/filesystems.php`, ключи `AWS_*` в `.env`), пример `BACKUP_DISKS=local,s3`.
+- Шифрование: задайте `BACKUP_ARCHIVE_PASSWORD` — архив будет зашифрован (AES-256). Храните пароль отдельно от сервера: потерянный пароль означает недоступную копию. Начиная с этапа 2 в копии будут данные клиентов, поэтому пароль стоит задать до запуска.
+- Уведомления: письмо об успехе или ошибке уходит на `BACKUP_NOTIFY_EMAIL` (нужны рабочие `MAIL_*`). Пока адрес пуст, письма не отправляются.
+- Вручную: `php artisan backup:run` (только база — `--only-db`), список — `php artisan backup:list`, проверка и очистка — `php artisan backup:monitor`, `php artisan backup:clean`.
+
+### Как восстановить из копии
+
+1. Скачайте нужный zip (из `storage/app/private/Retan CRM/` или с внешнего диска). Если задан `BACKUP_ARCHIVE_PASSWORD`, при распаковке понадобится пароль: `unzip -P '<пароль>' файл.zip -d restore/` (для AES-архива лучше 7-Zip: `7z x файл.zip`).
+2. В распакованной папке: `db-dumps/mysql-<база>.sql` — дамп базы, `storage/app/public/...` (путь внутри архива зависит от места установки) — файлы планов.
+3. Остановите приём изменений (`php artisan down`), затем: `mysql -h 127.0.0.1 -u <пользователь> -p <база> < db-dumps/mysql-<база>.sql`.
+4. Скопируйте файлы обратно в `backend/storage/app/public/`, выполните `php artisan storage:link` (если ссылки ещё нет), `php artisan optimize:clear`, `php artisan up`.
+5. Проверьте вход и шахматку. Если восстанавливаете на новом сервере — сначала шаги 2–3 развёртывания (без `ProjectSeeder` и `units:import`), `.env` перенесите с прежнего сервера (особенно `APP_KEY`).
+
+## Журналы и диагностика
+
+- Журнал приложения: `storage/logs/laravel.log` (при `LOG_STACK=single`); ошибки сервера смотрите там. Уровень — `LOG_LEVEL`.
+- Журнал действий пользователей (смена цен, статусов, пользователей) — в админке, раздел «Журнал изменений» (только руководитель).
+- Очередь: ошибки заданий — таблица `failed_jobs`, `php artisan queue:failed`.
+- Журналы веб-сервера — в панели Hostinger (Сайты → Журналы).
+- Проверка работы: `https://crm.<домен>/up` отвечает 200; `php artisan schedule:list` показывает расписание.
+
+## Настройка прокси
+
+`TRUSTED_PROXIES` — адреса прокси перед приложением (IP или сети через запятую либо `*`). По умолчанию пусто: приложение не доверяет заголовкам `X-Forwarded-*`, и посетитель не может подделать свой IP (от него зависит ограничение частоты запросов к API). Указывайте только адреса своих прокси или CDN.
