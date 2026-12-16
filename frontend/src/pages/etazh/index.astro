@@ -1,0 +1,1122 @@
+---
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import BottomBar from '../../components/BottomBar.astro';
+import { INSTALLMENT } from '../../lib/site';
+import { zones, layoutById, FLOORS, COMMERCE_FLOORS, PLANS, price, monthly, type PlanKey } from '../../lib/data';
+import { fmt, area } from '../../lib/format';
+import { INVENTORY_NOTE } from '../../scripts/inventory';
+import { monthsLabel } from '../../scripts/etazh-view';
+
+// Сайт собран с адресом сервера: пометку «уточняйте» показываем, только если данные так и не пришли
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+const START = '5';
+const planKeys: PlanKey[] = ['typ', 'f9', 'ph'];
+const plans = planKeys.map((key) => {
+  const zs = zones[key].map((z, i) => {
+    const l = layoutById(z.id);
+    const p = price(l.total, key);
+    return { z, i, id: z.id, r: l.r, total: l.total, kind: `${l.r}-комнатная`, area: area(l.total), side: l.side, price: fmt(p), month: fmt(monthly(p)), first: fmt((p * INSTALLMENT.downMin) / 100) };
+  });
+  const types = [...new Set(zs.map((x) => x.r))].sort((a, b) => a - b);
+  let def = zs.findIndex((x) => x.id === 'b8029');
+  if (def < 0) def = zs.findIndex((x) => x.id === 'd13356');
+  if (def < 0) def = 0;
+  return { key, info: PLANS[key], zs, types, def, meta: `${PLANS[key].meta} · ${zs.length} квартир` };
+});
+
+const startFloor = FLOORS.find((f) => f.key === START)!;
+const startPlan = plans.find((p) => p.key === startFloor.plan)!;
+const sel = startPlan.zs[startPlan.def];
+const maxMonths = Math.max(...INSTALLMENT.months);
+const monthsText = monthsLabel(maxMonths);
+
+const title = 'Выбор квартиры на плане этажа — Retan Plaza';
+const description = 'Планы этажей со всеми квартирами: площадь, цена, первый взнос и платёж в рассрочку для каждой квартиры.';
+---
+
+<Base title={title} description={description} tone="dark">
+  <div class="wrap pk pk--dark" data-picker data-start={START}>
+    <Header step={2} tone="light" />
+
+    <div class="pk__top">
+      <div class="pk__intro">
+        <h1 class="display pk__h">Выберите квартиру на плане</h1>
+        <p class="pk__p">Сначала этаж, потом квартира. Цена и платёж сразу считаются для выбранного этажа.</p>
+      </div>
+      {
+        plans.map((p) => (
+          <div class="pk__chips" role="group" aria-label="Тип квартиры" data-chips={p.key} hidden={p.key !== startPlan.key}>
+            <button class="chip" type="button" data-filter="0" aria-pressed="true">
+              <span>Все</span>
+              <span class="num" data-n={p.zs.length}>{p.zs.length}</span>
+            </button>
+            {p.types.map((t) => (
+              <button class="chip" type="button" data-filter={t} aria-pressed="false">
+                <span>{t}-комн.</span>
+                <span class="num" data-n={p.zs.filter((x) => x.r === t).length}>{p.zs.filter((x) => x.r === t).length}</span>
+              </button>
+            ))}
+            <button class="chip" type="button" data-free-only aria-pressed="false" hidden>
+              <span>Только свободные</span>
+            </button>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="pk__floors no-bar" role="group" aria-label="Этаж">
+      {
+        FLOORS.map((f) => (
+          <button type="button" data-floor={f.key} data-plan={f.plan} data-title={f.title} aria-label={f.title} aria-pressed={f.key === START ? 'true' : 'false'}>
+            {f.n}
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="pk__grid">
+      <div class="lift">
+        <div class="lift__h eyebrow"><span>Этаж</span><span>Фасад</span></div>
+        <div class="lift__box" role="group" aria-label="Лифт: выбор этажа">
+          <div class="lift__img" aria-hidden="true">
+            <img src="/img/el-front-day.webp" alt="" width="1937" height="1640" loading="lazy" />
+          </div>
+          <div class="lift__rows">
+            {
+              FLOORS.map((f) => (
+                <button class="lift__row" type="button" data-floor={f.key} data-plan={f.plan} data-title={f.title} aria-label={`${f.title}, отметка ${f.mark} м`} aria-pressed={f.key === START ? 'true' : 'false'} style={`height:${f.railH}px`}>
+                  <span class="lift__cell">
+                    <span class="num">{f.n}</span>
+                    <small>{f.mark}</small>
+                  </span>
+                  <span class="lift__veil" />
+                </button>
+              ))
+            }
+            {
+              COMMERCE_FLOORS.map((f) => (
+                <div class="lift__row lift__row--com" style={`height:${f.railH}px`}>
+                  <span class="lift__cell">
+                    <span class="num">{f.n}</span>
+                    <small>{f.mark}</small>
+                  </span>
+                  <span class="lift__com">Торговля</span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+        <div class="lift__note">Отметки пола в метрах — из модели дома</div>
+      </div>
+
+      <section class="card pk__plan" aria-label="План этажа">
+        <div class="pk__plan-h">
+          <div class="pk__plan-t">
+            <h2 class="num" data-out="floor">{startFloor.title}</h2>
+            <span data-out="planmeta">{startPlan.meta}</span>
+          </div>
+          <span class="eyebrow">↑ Двор</span>
+        </div>
+        {
+          plans.map((p) => (
+            <div class="plan" data-plan={p.key} data-def={p.def} data-meta={p.meta} hidden={p.key !== startPlan.key}>
+              <img src={p.info.img} alt={p.info.alt} width="2706" height="1536" loading={p.key === startPlan.key ? 'eager' : 'lazy'} />
+              {p.zs.map((x) => (
+                <button
+                  class="zone"
+                  type="button"
+                  data-i={x.i}
+                  data-id={x.id}
+                  data-r={x.r}
+                  data-kind={x.kind}
+                  data-area={x.area}
+                  data-side={x.side}
+                  data-price={x.price}
+                  data-month={x.month}
+                  data-first={x.first}
+                  data-total={x.total}
+                  data-label={`${x.kind}, ${x.area} м²`}
+                  aria-label={`${x.kind}, ${x.area} м², ${x.price} сомони`}
+                  aria-pressed={p.key === startPlan.key && x.i === p.def ? 'true' : 'false'}
+                  style={`left:${x.z.x}%;top:${x.z.y}%;width:${x.z.w}%;height:${x.z.h}%;clip-path:polygon(${x.z.poly})`}
+                />
+              ))}
+              {p.zs.map((x) => (
+                <span class:list={['zlabel', 'num', { 'is-on': p.key === startPlan.key && x.i === p.def }]} data-i={x.i} aria-hidden="true" style={`left:${x.z.cx}%;top:${x.z.cy}%`}>
+                  {x.area}
+                </span>
+              ))}
+            </div>
+          ))
+        }
+        <p class="pk__plan-n" data-out="note" hidden={hasApi}>{INVENTORY_NOTE}</p>
+        <div class="pk__plan-f">
+          <span class="eyebrow">↓ Улица Н. Абдуллоева</span>
+          <span class="pk__scale" aria-hidden="true"><i></i>10 м</span>
+        </div>
+      </section>
+
+      <aside class="dark pk__sel" aria-label="Выбранная квартира">
+        <div class="eyebrow pk__sel-k" data-out="kind">{sel.kind}</div>
+        <div class="display pk__sel-a"><span data-out="area">{sel.area}</span><small>м²</small></div>
+        <div class="pk__sel-m" data-out="meta">{startFloor.title} · {sel.side}</div>
+        <dl class="pk__dl">
+          <div data-status-row hidden><dt>Статус</dt><dd data-out="status"></dd></div>
+          <div><dt>Цена</dt><dd><span data-out="price">{sel.price}</span><span data-cur> сомони</span></dd></div>
+          <div><dt>За м²</dt><dd><span data-out="pxm">{fmt(startPlan.info.pxm)}</span><span data-cur> сомони</span></dd></div>
+          <div>
+            <dt>Первый взнос</dt>
+            <dd><span data-out="first">{sel.first}</span><span data-cur> сомони</span><small data-out="down">{INSTALLMENT.downMin}% от цены</small></dd>
+          </div>
+          <div>
+            <dt>Рассрочка 0%</dt>
+            <dd><span data-out="month">{sel.month}</span><span data-cur> сомони в месяц</span><small data-out="months">{monthsText}, без переплаты</small></dd>
+          </div>
+        </dl>
+        <div class="pk__sel-b">
+          <a class="btn btn--white" data-out="link" href={`/kvartira/${sel.id}/`}>
+            <span>Открыть квартиру</span>
+            <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+          </a>
+          <button class="btn btn--line-light" type="button" data-fav aria-pressed="false">
+            <span data-fav-text>В семейный выбор</span>
+            <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path data-fav-icon d="M8 3v10M3 8h10"></path></svg>
+          </button>
+        </div>
+        <p class="pk__sel-n">Здесь планировки проекта. Свободные квартиры подтверждает отдел продаж.</p>
+      </aside>
+    </div>
+
+    <div class="pk__cards-h eyebrow">Квартиры на этаже</div>
+    {
+      plans.map((p) => (
+        <div class="cards no-bar" data-cards={p.key} hidden={p.key !== startPlan.key}>
+          {p.zs.map((x) => (
+            <article class:list={['fc', { 'is-on': p.key === startPlan.key && x.i === p.def }]} data-i={x.i} data-r={x.r}>
+              <div class="eyebrow fc__k">{x.kind}</div>
+              <div class="display fc__a">{x.area}<small>м²</small></div>
+              <div class="fc__m" data-side={x.side}>{x.side}</div>
+              <div class="fc__p"><span data-fc-price>{x.price} сомони</span><span data-fc-month>{x.month} в месяц</span></div>
+              <a class="btn fc__go" href={`/kvartira/${x.id}/`} data-id={x.id}>
+                <span>Открыть квартиру</span>
+                <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+              </a>
+            </article>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+
+  <BottomBar current="flats" />
+</Base>
+
+<script>
+  import { page, param, fmt, favs, toggleFav } from '../../scripts/common';
+  import { fallbackInventory, loadInventory, statusLabel, type Inventory } from '../../scripts/inventory';
+  import { countFree, installmentFor, monthsLabel, unitView, zoneClass } from '../../scripts/etazh-view';
+  import { unitCode } from '../../lib/units';
+
+  const root = document.querySelector<HTMLElement>('[data-picker]');
+  if (root) {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends HTMLElement>(s: string, el: ParentNode = root) => Array.from(el.querySelectorAll<T>(s));
+    const out = (name: string) => $<HTMLElement>(`[data-out="${name}"]`);
+
+    const floorBtns = $$<HTMLButtonElement>('button[data-floor]');
+    const planEls = $$('.plan');
+    const cardEls = $$('[data-cards]');
+    const chipEls = $$('[data-chips]');
+    const favBtn = $<HTMLButtonElement>('[data-fav]');
+
+    // Первая отрисовка — по данным сборки (как раньше); живые данные перерисуют страницу, когда придут
+    const state = {
+      floor: root.dataset.start || '5',
+      plan: 'typ',
+      title: '',
+      sel: {} as Record<string, number>,
+      filter: {} as Record<string, string>,
+      inv: fallbackInventory() as Inventory,
+      freeOnly: false,
+      settled: false,
+    };
+    const waitLive = out('note').hidden;
+    const STATUS_CLASSES = ['is-reserved', 'is-sold', 'is-unavailable'];
+    const NO_PRICE = 'по запросу';
+    /** Показать значение; null — «по запросу» (или «—») без единицы измерения. */
+    const setValue = (name: string, text: string | null, dash = false) => {
+      const el = out(name);
+      el.textContent = text ?? (dash ? '—' : NO_PRICE);
+      const cur = el.parentElement?.querySelector<HTMLElement>('[data-cur]');
+      if (cur) cur.hidden = text === null;
+    };
+
+    // Квартира, выбранная на каждом плане по умолчанию, задана в разметке
+    planEls.forEach((p) => {
+      state.sel[p.dataset.plan!] = Number(p.dataset.def || 0);
+    });
+
+    const planEl = () => planEls.find((p) => p.dataset.plan === state.plan)!;
+    const cardsEl = () => cardEls.find((c) => c.dataset.cards === state.plan)!;
+
+    function paint(scrollCard: boolean | 'instant') {
+      const plan = planEl();
+      const zonesAll = $$<HTMLButtonElement>('.zone', plan);
+      const filter = state.filter[state.plan] || '0';
+      let idx = state.sel[state.plan];
+      if (!zonesAll[idx]) idx = state.sel[state.plan] = 0;
+
+      planEls.forEach((p) => (p.hidden = p !== plan));
+      cardEls.forEach((c) => (c.hidden = c.dataset.cards !== state.plan));
+      chipEls.forEach((c) => (c.hidden = c.dataset.chips !== state.plan));
+      floorBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.floor === state.floor)));
+
+      const inv = state.inv;
+      const infos = zonesAll.map((z, i) => unitView(inv, unitCode(state.floor, i), state.floor, Number(z.dataset.total)));
+      const matches = zonesAll.map((z, i) => (filter === '0' || z.dataset.r === filter) && !(state.freeOnly && inv.live && infos[i].status !== 'free'));
+
+      zonesAll.forEach((z, i) => {
+        z.setAttribute('aria-pressed', String(i === idx));
+        z.classList.toggle('is-off', !matches[i] && i !== idx);
+        STATUS_CLASSES.forEach((c) => z.classList.toggle(c, c === zoneClass(infos[i].status)));
+        const label = statusLabel(infos[i].status);
+        const p = infos[i].price;
+        z.setAttribute('aria-label', `${z.dataset.label}, ${p === null ? NO_PRICE : `${fmt(p)} сомони`}${label ? `, ${label}` : ''}`);
+      });
+      $$('.zlabel', plan).forEach((l, i) => {
+        l.classList.toggle('is-on', i === idx);
+        l.classList.toggle('is-off', !matches[i] && i !== idx);
+        STATUS_CLASSES.forEach((c) => l.classList.toggle(c, c === zoneClass(infos[i].status)));
+      });
+      const chips = chipEls.find((c) => c.dataset.chips === state.plan)!;
+      $$<HTMLButtonElement>('[data-filter]', chips).forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+        const n = b.querySelector<HTMLElement>('[data-n]');
+        if (!n) return;
+        const codes = zonesAll.flatMap((z, i) => (b.dataset.filter === '0' || z.dataset.r === b.dataset.filter ? [unitCode(state.floor, i)] : []));
+        n.textContent = inv.live ? String(countFree(inv, codes)) : n.dataset.n || '';
+      });
+      const freeBtn = chips.querySelector<HTMLButtonElement>('[data-free-only]')!;
+      freeBtn.hidden = !inv.live;
+      freeBtn.setAttribute('aria-pressed', String(state.freeOnly && inv.live));
+      out('note').hidden = inv.live || (waitLive && !state.settled);
+
+      const cur = zonesAll[idx].dataset;
+      out('floor').textContent = state.title;
+      out('planmeta').textContent = plan.dataset.meta || '';
+      out('kind').textContent = cur.kind || '';
+      out('area').textContent = cur.area || '';
+      out('meta').textContent = `${state.title} · ${cur.side}`;
+      const info = infos[idx];
+      const rate = inv.rates[state.floor];
+      const inst = installmentFor(info.price, inv.installment);
+      const label = statusLabel(info.status);
+      const muted = info.status === 'sold' || info.status === 'unavailable';
+      setValue('price', info.price === null ? null : fmt(info.price));
+      setValue('pxm', rate == null ? null : fmt(rate));
+      setValue('first', inst ? fmt(inst.first) : null, true);
+      setValue('month', inst ? fmt(inst.monthly) : null, true);
+      const maxMonths = Math.max(...inv.installment.months);
+      out('down').textContent = `${inv.installment.downMin}% от цены`;
+      out('down').hidden = !inst;
+      out('months').textContent = `${monthsLabel(maxMonths)}, без переплаты`;
+      out('months').hidden = !inst;
+      out('status').textContent = label;
+      out('status').parentElement!.hidden = !label;
+      [out('price'), out('first'), out('month')].forEach((el) => el.closest('div')!.classList.toggle('is-muted', muted));
+      (out('link') as HTMLAnchorElement).href = page(`kvartira/${cur.id}/`, `#f=${state.floor}`);
+
+      const key = `${cur.id}@${state.floor}`;
+      const on = favs().includes(key);
+      favBtn.dataset.key = key;
+      favBtn.setAttribute('aria-pressed', String(on));
+      $('[data-fav-text]').textContent = on ? 'В семейном выборе' : 'В семейный выбор';
+      $('[data-fav-icon]').setAttribute('d', on ? 'M3 8.5l3.2 3.2L13 4.8' : 'M8 3v10M3 8h10');
+
+      // Карточки для телефона
+      const cards = cardsEl();
+      $$('.fc', cards).forEach((c, i) => {
+        c.classList.toggle('is-on', i === idx);
+        c.hidden = !matches[i] && i !== idx;
+        STATUS_CLASSES.forEach((k) => c.classList.toggle(k, k === zoneClass(infos[i].status)));
+        const ci = infos[i];
+        const cInst = installmentFor(ci.price, inv.installment);
+        c.querySelector('[data-fc-price]')!.textContent = ci.price === null ? NO_PRICE : `${fmt(ci.price)} сомони`;
+        c.querySelector('[data-fc-month]')!.textContent = cInst ? `${fmt(cInst.monthly)} в месяц` : '';
+        const side = c.querySelector<HTMLElement>('[data-side]')!;
+        const cLabel = statusLabel(ci.status);
+        side.textContent = cLabel ? `${side.dataset.side} · ${cLabel}` : side.dataset.side || '';
+        const a = c.querySelector<HTMLAnchorElement>('a[data-id]');
+        if (a) a.href = page(`kvartira/${a.dataset.id}/`, `#f=${state.floor}`);
+      });
+      if (scrollCard) {
+        const card = $$('.fc', cards)[idx];
+        if (card && cards.scrollWidth > cards.clientWidth) cards.scrollTo({ left: card.offsetLeft - 16, behavior: scrollCard === 'instant' ? 'auto' : 'smooth' });
+      }
+    }
+
+    function setFloor(key: string, scroll: boolean | 'instant' = true) {
+      const btn = floorBtns.find((b) => b.dataset.floor === key);
+      if (!btn) return;
+      state.floor = key;
+      state.plan = btn.dataset.plan || 'typ';
+      state.title = btn.dataset.title || '';
+      try {
+        history.replaceState(null, '', '#f=' + key);
+      } catch {
+        /* адрес не обновился — не страшно */
+      }
+      paint(scroll);
+    }
+
+    floorBtns.forEach((b) => b.addEventListener('click', () => setFloor(b.dataset.floor!)));
+
+    planEls.forEach((p) => {
+      $$<HTMLButtonElement>('.zone', p).forEach((z, i) =>
+        z.addEventListener('click', () => {
+          state.sel[p.dataset.plan!] = i;
+          paint(true);
+        }),
+      );
+    });
+
+    chipEls.forEach((c) => {
+      $$<HTMLButtonElement>('[data-filter]', c).forEach((b) =>
+        b.addEventListener('click', () => {
+          state.filter[c.dataset.chips!] = b.dataset.filter || '0';
+          paint(true);
+        }),
+      );
+    });
+
+    $$<HTMLButtonElement>('[data-free-only]').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.freeOnly = !state.freeOnly;
+        paint(true);
+      }),
+    );
+
+    // Телефон: карточку можно выбрать касанием или пролистыванием
+    cardEls.forEach((c) => {
+      const cards = $$('.fc', c);
+      cards.forEach((card, i) =>
+        card.addEventListener('click', (e) => {
+          if ((e.target as HTMLElement).closest('a')) return;
+          state.sel[c.dataset.cards!] = i;
+          paint(false);
+        }),
+      );
+      let t = 0;
+      c.addEventListener(
+        'scroll',
+        () => {
+          clearTimeout(t);
+          t = window.setTimeout(() => {
+            if (c.hidden) return;
+            let best = -1;
+            let dist = Infinity;
+            cards.forEach((card, i) => {
+              if (card.hidden) return;
+              const dd = Math.abs(card.offsetLeft - 16 - c.scrollLeft);
+              if (dd < dist) {
+                dist = dd;
+                best = i;
+              }
+            });
+            if (best >= 0 && best !== state.sel[c.dataset.cards!]) {
+              state.sel[c.dataset.cards!] = best;
+              paint(false);
+            }
+          }, 140);
+        },
+        { passive: true },
+      );
+    });
+
+    favBtn.addEventListener('click', () => {
+      if (favBtn.dataset.key) toggleFav(favBtn.dataset.key);
+      paint(false);
+    });
+
+    // Стартовое состояние: этаж и квартира из адреса (#f=5&a=b8029)
+    const want = param('f');
+    const wantApt = param('a');
+    const first = floorBtns.find((b) => b.dataset.floor === want) ? want! : state.floor;
+    const firstPlan = floorBtns.find((b) => b.dataset.floor === first)!.dataset.plan!;
+    if (wantApt) {
+      const i = $$('.zone', planEls.find((p) => p.dataset.plan === firstPlan)!).findIndex((z) => z.dataset.id === wantApt);
+      if (i >= 0) state.sel[firstPlan] = i;
+    }
+    setFloor(first, 'instant');
+
+    // Живые данные приходят позже и перерисовывают страницу на месте
+    loadInventory().then((inv) => {
+      state.settled = true;
+      if (inv.live) state.inv = inv;
+      paint(false);
+    });
+  }
+</script>
+
+<style>
+  .pk {
+    padding-bottom: 48px;
+    container-type: inline-size;
+  }
+  .pk__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 40px;
+    margin-top: 28px;
+  }
+  .pk__intro {
+    flex: 1 1 420px;
+    min-width: 0;
+  }
+  .pk__h {
+    font-size: clamp(28px, 3.3cqw, 44px);
+  }
+  .pk__p {
+    margin-top: 8px;
+    max-width: 620px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .pk__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pk__chips .num {
+    font-size: 15px;
+  }
+  .pk__floors {
+    display: none;
+  }
+  .pk__grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  /* Лифт: строки по высоте повторяют этажи фасада */
+  .lift {
+    flex: 0 0 152px;
+  }
+  .lift__h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 24px;
+  }
+  .lift__box {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(15, 27, 40, 0.2);
+    background: var(--paper);
+  }
+  .lift__img {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 90px;
+    overflow: hidden;
+  }
+  .lift__img img {
+    position: absolute;
+    top: -52.4px;
+    left: -150px;
+    width: 676.4px;
+    height: 572.7px;
+    max-width: none;
+  }
+  .lift__rows {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .lift__row {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    text-align: left;
+  }
+  button.lift__row {
+    cursor: pointer;
+  }
+  .lift__row:first-child {
+    border-top: 0;
+  }
+  .lift__cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 0 0 60px;
+    padding-left: 12px;
+  }
+  .lift__cell .num {
+    font-size: 19px;
+    line-height: 1;
+  }
+  .lift__cell small {
+    font-size: 11px;
+    line-height: 1.15;
+    color: var(--muted);
+  }
+  .lift__veil {
+    flex: 1 1 auto;
+    border: 2px solid transparent;
+    background: rgba(236, 237, 234, 0.55);
+  }
+  button.lift__row:hover .lift__veil {
+    background: rgba(236, 237, 234, 0.15);
+  }
+  .lift__row[aria-pressed='true'] .lift__cell {
+    background: var(--ink);
+    color: #fff;
+  }
+  .lift__row[aria-pressed='true'] small {
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .lift__row[aria-pressed='true'] .lift__veil {
+    border-color: var(--copper);
+    background: transparent;
+  }
+  .lift__row--com .lift__cell {
+    color: var(--muted);
+  }
+  .lift__com {
+    display: flex;
+    align-items: flex-end;
+    flex: 1 1 auto;
+    padding: 0 0 6px 8px;
+    background: rgba(236, 237, 234, 0.72);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .lift__note {
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  /* План этажа */
+  .pk__plan {
+    flex: 999 1 560px;
+    min-width: 0;
+    padding: 18px 24px;
+  }
+  .pk__plan-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+  .pk__plan-t {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .pk__plan-t h2 {
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .plan {
+    position: relative;
+    margin: 14px 0;
+    aspect-ratio: 2706 / 1536;
+  }
+  .plan img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .zone {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .zone:hover {
+    box-shadow: inset 0 0 0 999px rgba(43, 85, 122, 0.16);
+  }
+  .zone:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(43, 85, 122, 0.3);
+  }
+  /* Статус (только при живых данных): продана и снята — план под зоной виден на ~35 %, бронь — штриховка */
+  .zone.is-sold,
+  .zone.is-unavailable {
+    background: rgba(236, 237, 234, 0.65);
+  }
+  .zone.is-reserved {
+    background: repeating-linear-gradient(135deg, rgba(192, 122, 62, 0.34) 0 4px, transparent 4px 10px);
+  }
+  /* Фильтр (чип комнат, «Только свободные») идёт после статусов и сильнее их: сплошная заливка гасит и штриховку */
+  .zone.is-off,
+  .zone.is-off.is-reserved {
+    background: rgba(236, 237, 234, 0.88);
+  }
+  .zone.is-off.is-sold,
+  .zone.is-off.is-unavailable {
+    background: rgba(236, 237, 234, 0.94);
+  }
+  .zone[aria-pressed='true'] {
+    background: rgba(192, 122, 62, 0.45);
+  }
+  .zlabel {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 4px 7px;
+    background: var(--paper);
+    border: 1px solid rgba(15, 27, 40, 0.2);
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .zlabel.is-on {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .zlabel.is-sold:not(.is-on),
+  .zlabel.is-unavailable:not(.is-on) {
+    opacity: 0.35;
+  }
+  .zlabel.is-off {
+    opacity: 0.35;
+  }
+  .zlabel.is-off.is-sold,
+  .zlabel.is-off.is-unavailable {
+    opacity: 0.15;
+  }
+  .zlabel.is-reserved:not(.is-on) {
+    border-style: dashed;
+  }
+  .pk__plan-n {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .pk__dl > div.is-muted dd {
+    opacity: 0.5;
+  }
+  .fc.is-sold,
+  .fc.is-unavailable {
+    opacity: 0.6;
+  }
+  .pk__plan-f {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .pk__scale {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 27%;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .pk__scale i {
+    flex: 0 0 77.5%;
+    height: 6px;
+    border: 1px solid var(--ink);
+    border-top: 0;
+  }
+
+  /* Карточка выбранной квартиры */
+  .pk__sel {
+    flex: 0 1 320px;
+    min-width: 280px;
+    padding: 24px;
+  }
+  .pk__sel-k {
+    color: var(--copper-light);
+    letter-spacing: 0.16em;
+  }
+  .pk__sel-a {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 64px;
+    line-height: 1;
+  }
+  .pk__sel-a small {
+    font-size: 28px;
+  }
+  .pk__sel-m {
+    margin-top: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .pk__dl {
+    margin-top: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .pk__dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .pk__dl dt {
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .pk__dl dd {
+    text-align: right;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .pk__dl small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .pk__sel-b {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .pk__sel-n {
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.78);
+  }
+  .pk__cards-h,
+  .cards {
+    display: none;
+  }
+
+  /* ——— Телефон ——— */
+  @media (max-width: 899px) {
+    .pk {
+      padding: 0 0 20px;
+    }
+    .pk > :global(.hd) {
+      padding-inline: 16px 6px;
+    }
+    .pk__top {
+      margin-top: 12px;
+      padding-inline: 16px;
+      gap: 12px;
+    }
+    .pk__intro {
+      flex-basis: 100%;
+    }
+    .pk__p {
+      display: none;
+    }
+    .pk__chips {
+      order: 2;
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      gap: 6px;
+      margin-inline: -16px;
+      padding-inline: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .pk__chips::-webkit-scrollbar {
+      display: none;
+    }
+    .pk__chips .chip {
+      padding: 0 14px;
+      font-size: 13px;
+    }
+    .pk__floors {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 0 16px;
+      overflow-x: auto;
+    }
+    .pk__floors button {
+      flex: 0 0 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      background: transparent;
+      font-family: var(--f-display);
+      font-size: 17px;
+      line-height: 1;
+    }
+    .pk__floors button[aria-pressed='true'] {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+    .pk__top {
+      order: 0;
+    }
+    .pk__grid {
+      margin-top: 12px;
+      padding-inline: 8px;
+    }
+    .lift,
+    .pk__sel {
+      display: none;
+    }
+    .pk__plan {
+      flex-basis: 100%;
+      padding: 10px 8px 8px;
+    }
+    .pk__plan-h .eyebrow {
+      display: none;
+    }
+    .pk__plan-t {
+      padding-inline: 4px;
+    }
+    .pk__plan-t h2 {
+      font-size: 20px;
+    }
+    .plan {
+      margin: 8px 0 6px;
+    }
+    .zlabel {
+      padding: 2px 3px;
+      font-size: 10.5px;
+    }
+    .pk__plan-f .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+    .pk__scale {
+      display: none;
+    }
+    @media (min-width: 600px) {
+      .zlabel {
+        padding: 3px 5px;
+        font-size: 13px;
+      }
+    }
+    .pk__cards-h {
+      display: block;
+      margin-top: 14px;
+      padding-inline: 16px;
+    }
+    .cards {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 0 16px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-left: 16px;
+    }
+    .fc {
+      flex: 0 0 276px;
+      padding: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      scroll-snap-align: start;
+    }
+    .fc__k {
+      color: var(--copper-dark);
+    }
+    .fc__a {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 40px;
+      line-height: 1;
+    }
+    .fc__a small {
+      font-size: 20px;
+    }
+    .fc__m {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-2);
+    }
+    .fc__p {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .fc__p span:first-child {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .fc__p span:last-child {
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .fc__go {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 14px;
+      padding: 0 16px;
+      border-color: var(--line-strong);
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .fc.is-on {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .fc.is-on .fc__k {
+      color: var(--copper-light);
+    }
+    .fc.is-on .fc__m,
+    .fc.is-on .fc__p span:last-child {
+      color: rgba(255, 255, 255, 0.86);
+    }
+    .fc.is-on .fc__p {
+      border-top-color: rgba(255, 255, 255, 0.18);
+    }
+    .fc.is-on .fc__go {
+      background: #fff;
+      border-color: #fff;
+      color: var(--ink);
+    }
+  }
+
+  /* ——— Тёмная страница: план лежит светлым листом на тёмном фоне.
+     Вернуть светлую: убрать tone="dark" у Base, pk--dark у обёртки и tone="light" у Header. ——— */
+  .pk--dark {
+    --on: #fff;
+    --on-2: rgba(255, 255, 255, 0.78);
+    --on-3: rgba(255, 255, 255, 0.66);
+    --on-line: rgba(255, 255, 255, 0.16);
+    --surface: #18293a;
+  }
+  .pk--dark > :global(.hd) {
+    border-bottom: 1px solid var(--on-line);
+  }
+  .pk--dark :global(.hd__step--off) {
+    color: var(--on-2);
+    opacity: 1;
+  }
+  .pk--dark .pk__h {
+    color: var(--on);
+  }
+  .pk--dark .pk__p {
+    color: var(--on-2);
+  }
+  .pk--dark .chip,
+  .pk--dark .pk__floors button {
+    border-color: rgba(255, 255, 255, 0.42);
+    color: var(--on);
+  }
+  .pk--dark .chip[aria-pressed='true'],
+  .pk--dark .pk__floors button[aria-pressed='true'] {
+    border-color: var(--paper);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .pk--dark .chip:focus-visible,
+  .pk--dark .pk__floors button:focus-visible,
+  .pk--dark > :global(.hd) :global(:focus-visible) {
+    outline-color: #fff;
+  }
+  .pk--dark .lift__h,
+  .pk--dark .pk__cards-h {
+    color: var(--on-2);
+  }
+  .pk--dark .lift__note {
+    color: var(--on-3);
+  }
+  .pk--dark .lift__box {
+    border-color: transparent;
+  }
+  .pk--dark .pk__plan {
+    border-color: transparent;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35);
+  }
+  .pk--dark .pk__sel {
+    background: var(--surface);
+  }
+  @media (max-width: 899px) {
+    .pk--dark .fc {
+      background: var(--surface);
+      border-color: var(--on-line);
+      color: var(--on);
+    }
+    .pk--dark .fc .fc__k {
+      color: var(--copper-light);
+    }
+    .pk--dark .fc .fc__m,
+    .pk--dark .fc .fc__p span:last-child {
+      color: var(--on-2);
+    }
+    .pk--dark .fc .fc__p {
+      border-top-color: var(--on-line);
+    }
+    .pk--dark .fc .fc__go {
+      border-color: rgba(255, 255, 255, 0.5);
+      background: transparent;
+      color: var(--on);
+    }
+    /* выбранная карточка — самая светлая в ряду */
+    .pk--dark .fc.is-on {
+      background: var(--paper);
+      border-color: var(--paper);
+      color: var(--ink);
+    }
+    .pk--dark .fc.is-on .fc__k {
+      color: var(--copper-dark);
+    }
+    .pk--dark .fc.is-on .fc__m,
+    .pk--dark .fc.is-on .fc__p span:last-child {
+      color: var(--ink-2);
+    }
+    .pk--dark .fc.is-on .fc__p {
+      border-top-color: var(--line);
+    }
+    .pk--dark .fc.is-on .fc__go {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+  }
+</style>

@@ -1,0 +1,25 @@
+{
+  "name": "levakant-estate",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build:3d": "node scripts/build-3d.mjs",
+    "build": "node scripts/build-3d.mjs && astro build",
+    "preview": "astro preview",
+    "build:preview": "node scripts/build-3d.mjs && astro build && node scripts/make-preview.mjs",
+    "test": "vitest run",
+    "units": "node scripts/make-units.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/golos-text": "^5.3.1",
+    "@fontsource-variable/oswald": "^5.3.1",
+    "astro": "^7.5.2",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "vitest": "^5.1.2"
+  }
+}

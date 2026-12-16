@@ -1,0 +1,425 @@
+---
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import BottomBar from '../../components/BottomBar.astro';
+import { layouts, FLOORS, PLANS } from '../../lib/data';
+import { INVENTORY_NOTE } from '../../scripts/inventory';
+
+// Справочник для скрипта страницы: планировки, этажи и цена за м²
+const catalog = {
+  layouts: Object.fromEntries(layouts.map((l) => [l.id, { kind: l.title, area: l.as, total: l.total, side: l.side, ar: l.ar }])),
+  floors: Object.fromEntries(FLOORS.map((f) => [f.key, { title: f.title, plan: f.plan, pxm: PLANS[f.plan].pxm }])),
+};
+
+// Сайт собран с адресом сервера: пометку «уточняйте» показываем, только если данные так и не пришли
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+
+const title = 'Семейный выбор — Retan Plaza';
+const description = 'Список понравившихся квартир с ценами и платежами. Отправьте его семье одной ссылкой.';
+---
+
+<Base title={title} description={description}>
+  <div class="wrap fm" data-family>
+    <Header steps />
+
+    <div class="fm__top">
+      <div>
+        <div class="eyebrow">Семейный выбор</div>
+        <h1 class="display fm__h">Квартиры, которые понравились</h1>
+        <p class="fm__p" data-intro>Добавляйте квартиры в список и отправляйте его семье одной ссылкой — у них откроется тот же список с ценами.</p>
+      </div>
+      <div class="fm__act" data-actions hidden>
+        <a class="btn btn--ink" href="https://wa.me/" rel="noopener" data-wa>
+          <span>Отправить в WhatsApp</span>
+          <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+        </a>
+        <button class="btn btn--line" type="button" data-copy>Скопировать ссылку</button>
+      </div>
+    </div>
+
+    <div class="fm__shared card" data-shared hidden>
+      <p>Вам прислали подборку квартир. Можно сохранить её себе, чтобы она открывалась из меню «Семейный выбор».</p>
+      <button class="btn btn--line" type="button" data-save>Сохранить себе</button>
+    </div>
+
+    <label class="fm__link" data-linkbox hidden>
+      <span class="eyebrow">Ссылка на список</span>
+      <input type="text" readonly data-link />
+    </label>
+
+    <p class="fm__note" data-note hidden={hasApi}>{INVENTORY_NOTE}</p>
+
+    <div class="fm__list" data-list></div>
+
+    <div class="fm__total" data-total hidden>
+      <span data-count></span>
+    </div>
+
+    <div class="card fm__empty" data-empty hidden>
+      <h2 class="num">Пока пусто</h2>
+      <p>Откройте план этажа, выберите квартиру и нажмите «В семейный выбор».</p>
+      <a class="btn btn--ink" href="/etazh/">
+        <span>Выбрать квартиру</span>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+      </a>
+    </div>
+  </div>
+
+  <script type="application/json" id="catalog" set:html={JSON.stringify(catalog)} />
+  <BottomBar current="family" />
+</Base>
+
+<script>
+  import { BASE, page, param, fmt, favs, setFavs } from '../../scripts/common';
+  import { fallbackInventory, loadInventory, layoutOnFloor, type Inventory } from '../../scripts/inventory';
+  import { installmentFor } from '../../scripts/etazh-view';
+  import { familyItem } from '../../scripts/home-view';
+
+  type Cat = {
+    layouts: Record<string, { kind: string; area: string; total: number; side: string; ar: number }>;
+    floors: Record<string, { title: string; plan: string; pxm: number }>;
+  };
+
+  const root = document.querySelector<HTMLElement>('[data-family]');
+  const raw = document.getElementById('catalog');
+  if (root && raw) {
+    const cat: Cat = JSON.parse(raw.textContent || '{}');
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const list = $('[data-list]');
+
+    // Список из ссылки (#ids=b8029@5,a35@9) важнее сохранённого: так открывается подборка, которую прислали
+    const valid = (key: string) => {
+      const [id, floor] = key.split('@');
+      return Boolean(cat.layouts[id] && cat.floors[floor]);
+    };
+    const fromLink = (param('ids') || '').split(',').filter(valid);
+    let shared = fromLink.length > 0;
+    let keys = shared ? fromLink : favs().filter(valid);
+
+    // Пока сервер не ответил — данные сборки, как раньше; ответ перерисовывает список на месте
+    let inv: Inventory = fallbackInventory();
+    let settled = false;
+    const note = $('[data-note]');
+    const waitLive = note.hidden;
+
+    const shareLink = () => location.href.split('#')[0] + '#ids=' + keys.join(',');
+
+    function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    }
+
+    type Cell = { id: string; floor: string; price: number; p: HTMLElement; pb: HTMLElement; ps: HTMLElement; av: HTMLElement | null };
+    let cells: Cell[] = [];
+
+    // Цена и наличие обновляются на месте — список и картинки не пересоздаются
+    function paintLive() {
+      cells.forEach((c) => {
+        const here = inv.live ? layoutOnFloor(inv, c.id, c.floor) : null;
+        const lowest = inv.live ? layoutOnFloor({ ...inv, live: false }, c.id, c.floor).minFreePrice : null;
+        const v = familyItem(inv.live, here ?? { free: null, minFreePrice: null }, lowest);
+        // Цена сервера, если она есть; иначе цена сборки. Рассрочка — по тем же условиям, что и в живой ветке.
+        const price = v.price ?? c.price;
+        const plan = installmentFor(price, inv.installment)!;
+        c.pb.textContent = `${fmt(price)} сомони`;
+        c.ps.textContent = `${fmt(plan.monthly)} в месяц в рассрочку`;
+        c.p.classList.toggle('is-off', v.muted);
+        if (c.av) {
+          c.av.textContent = v.line ?? '';
+          c.av.classList.toggle('is-off', v.muted);
+        }
+      });
+      note.hidden = !(keys.length > 0 && !inv.live && (!waitLive || settled));
+    }
+
+    function render() {
+      list.textContent = '';
+      cells = [];
+      keys.forEach((key) => {
+        const [id, floor] = key.split('@');
+        const l = cat.layouts[id];
+        const f = cat.floors[floor];
+        const price = Math.round(l.total * f.pxm);
+        const url = page(`kvartira/${id}/`, `#f=${floor}`);
+
+        const card = el('article', 'fm__card card');
+        const pic = el('a', 'fm__pic');
+        pic.href = url;
+        pic.setAttribute('aria-label', `Открыть: ${l.kind}, ${l.area} м²`);
+        const img = el('img');
+        img.src = `${BASE}img/apt/${id}.webp`;
+        img.alt = '';
+        img.loading = 'lazy';
+        pic.append(img);
+
+        const body = el('div', 'fm__body');
+        body.append(el('div', 'eyebrow fm__k', `${l.kind} · ${f.title}`));
+        const a = el('div', 'display fm__a', l.area);
+        a.append(el('small', '', 'м²'));
+        body.append(a, el('div', 'fm__m', l.side));
+        const p = el('div', 'fm__price');
+        const pb = el('b');
+        const ps = el('span');
+        p.append(pb, ps);
+        body.append(p);
+        // С адресом сервера строка наличия есть сразу (пустая, высота занята) — при ответе только заполняется
+        const av = waitLive ? el('div', 'fm__avail') : null;
+        if (av) body.append(av);
+        cells.push({ id, floor, price, p, pb, ps, av });
+
+        const act = el('div', 'fm__btns');
+        const open = el('a', 'btn btn--ink', 'Открыть квартиру');
+        open.href = url;
+        act.append(open);
+        if (!shared) {
+          const rm = el('button', 'btn btn--line', 'Убрать');
+          rm.type = 'button';
+          rm.addEventListener('click', () => {
+            keys = keys.filter((k) => k !== key);
+            setFavs(keys);
+            render();
+          });
+          act.append(rm);
+        }
+        body.append(act);
+        card.append(pic, body);
+        list.append(card);
+      });
+
+      const has = keys.length > 0;
+      $('[data-empty]').hidden = has;
+      $('[data-actions]').hidden = !has;
+      $('[data-total]').hidden = !has;
+      $('[data-shared]').hidden = !(shared && has);
+      paintLive();
+      $('[data-count]').textContent = `В списке: ${keys.length}. Цены и наличие подтверждает отдел продаж.`;
+      if (has) {
+        const text = `Посмотри квартиры в Retan Plaza, которые мне понравились: ${shareLink()}`;
+        $<HTMLAnchorElement>('[data-wa]').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+        $<HTMLInputElement>('[data-link]').value = shareLink();
+      }
+    }
+
+    $('[data-copy]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const box = $('[data-linkbox]');
+      try {
+        await navigator.clipboard.writeText(shareLink());
+        btn.textContent = 'Ссылка скопирована';
+      } catch {
+        // Буфер обмена недоступен — показываем ссылку, чтобы скопировать вручную
+        box.hidden = false;
+        $<HTMLInputElement>('[data-link]').select();
+      }
+    });
+
+    $('[data-save]').addEventListener('click', () => {
+      setFavs(Array.from(new Set([...favs().filter(valid), ...keys])));
+      keys = favs().filter(valid);
+      shared = false;
+      try {
+        history.replaceState(null, '', location.href.split('#')[0]);
+      } catch {
+        /* адрес не обновился — не страшно */
+      }
+      render();
+    });
+
+    render();
+    loadInventory().then((live) => {
+      inv = live;
+      settled = true;
+      paintLive();
+    });
+  }
+</script>
+
+<style>
+  .fm {
+    padding-bottom: 56px;
+  }
+  .fm__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px 40px;
+    margin-top: 28px;
+  }
+  .fm__h {
+    margin-top: 8px;
+    font-size: clamp(28px, 3.3vw, 44px);
+  }
+  .fm__p {
+    margin-top: 8px;
+    max-width: 60ch;
+    font-size: 15px;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .fm__act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .fm__shared {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-top: 20px;
+    padding: 16px 20px;
+    border-left: 3px solid var(--copper);
+    font-size: 15px;
+  }
+  .fm__shared p {
+    flex: 1 1 320px;
+  }
+  .fm__link {
+    display: block;
+    margin-top: 16px;
+  }
+  .fm__link input {
+    display: block;
+    width: 100%;
+    height: 48px;
+    margin-top: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .fm__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .fm__list:empty {
+    display: none;
+  }
+  .fm__list :global(.fm__card) {
+    display: flex;
+    gap: 20px;
+    padding: 16px;
+  }
+  .fm__list :global(.fm__pic) {
+    flex: 0 0 132px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+  }
+  .fm__list :global(.fm__pic img) {
+    max-height: 190px;
+    width: auto;
+    max-width: 100%;
+  }
+  .fm__list :global(.fm__body) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fm__list :global(.fm__k) {
+    color: var(--copper-dark);
+  }
+  .fm__list :global(.fm__a) {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 40px;
+    line-height: 1;
+  }
+  .fm__list :global(.fm__a small) {
+    font-size: 20px;
+  }
+  .fm__list :global(.fm__m) {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .fm__list :global(.fm__price) {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .fm__list :global(.fm__price b) {
+    display: block;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .fm__list :global(.fm__price span) {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fm__list :global(.fm__price.is-off b) {
+    color: var(--muted);
+  }
+  .fm__list :global(.fm__avail) {
+    min-height: 21px;
+    margin-top: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .fm__list :global(.fm__avail.is-off) {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .fm__note {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fm__list :global(.fm__btns) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .fm__list :global(.fm__btns .btn) {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .fm__total {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fm__empty {
+    max-width: 520px;
+    margin-top: 24px;
+    padding: 24px;
+  }
+  .fm__empty h2 {
+    font-size: 24px;
+    font-weight: 400;
+  }
+  .fm__empty p {
+    margin: 6px 0 18px;
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 899px) {
+    .fm {
+      padding-bottom: 28px;
+    }
+    .fm__top {
+      margin-top: 12px;
+    }
+    .fm__act,
+    .fm__act .btn {
+      width: 100%;
+    }
+    .fm__list :global(.fm__pic) {
+      flex-basis: 96px;
+    }
+  }
+</style>
