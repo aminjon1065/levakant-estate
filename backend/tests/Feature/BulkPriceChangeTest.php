@@ -70,3 +70,19 @@ it('validates input', function () use ($input) {
         ->and(fn () => $input(['5'], 'rate', 0))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $input([], 'percent', 3))->toThrow(InvalidArgumentException::class);
 });
+
+it('keeps preview and apply identical for custom prices on floors without a rate row', function () use ($input) {
+    $lot = Unit::factory()->onFloor('5')->create(['type' => UnitType::Commercial, 'area' => 100, 'price_area' => 100, 'custom_price' => 1000000]);
+    $in = $input(['5'], 'percent', 3, true, UnitType::Commercial);
+
+    $preview = $this->bulk->preview($in);
+    $applied = $this->bulk->apply($in, $this->director);
+
+    expect($preview->units[$lot->code])->toBe([1000000, 1030000])
+        ->and($applied->units[$lot->code])->toBe([1000000, 1030000])
+        ->and($applied->newTotal)->toBe(1030000)
+        ->and($preview->newTotal)->toBe(1030000)
+        ->and($lot->fresh()->price)->toBe(1030000)
+        ->and(Floor::firstWhere('key', '5')->rate(UnitType::Commercial))->toBeNull()
+        ->and(Floor::firstWhere('key', '5')->rates()->where('unit_type', 'commercial')->exists())->toBeFalse();
+});

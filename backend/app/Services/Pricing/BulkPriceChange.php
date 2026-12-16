@@ -134,9 +134,8 @@ class BulkPriceChange
             $old = $unit->price === null ? null : (int) $unit->price;
             $custom = $unit->custom_price === null ? null : (int) $unit->custom_price;
             $newCustom = $custom !== null && $changeCustom ? $this->scale($in, $custom) : $custom;
-            $new = $hasRow
-                ? $this->calculator->compute($unit, $newRates[$unit->floor_id], $newCustom)
-                : $old;
+            // Без строки ставки ставку не трогаем (null), но свои цены меняются, как в apply().
+            $new = $this->calculator->compute($unit, $hasRow ? $newRates[$unit->floor_id] : null, $newCustom);
 
             $units[$unit->code] = [$old, $new];
             $count++;
