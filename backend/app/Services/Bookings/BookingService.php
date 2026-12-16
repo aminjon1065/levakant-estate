@@ -84,7 +84,7 @@ class BookingService
         }
 
         DB::transaction(function () use ($booking, $expiresAt, $reason, $by) {
-            [$unit, $fresh] = $this->lockActive($booking, $by);
+            [$unit, $fresh] = $this->lockActive($booking, $by, true);
             $expires = Carbon::instance($expiresAt)->startOfSecond();
             if ($expires->lte(now())) {
                 throw new ActionRefused('Новый срок должен быть в будущем.');
@@ -113,7 +113,7 @@ class BookingService
         }
 
         DB::transaction(function () use ($booking, $reason, $by) {
-            [$unit, $fresh] = $this->lockActive($booking, $by);
+            [$unit, $fresh] = $this->lockActive($booking, $by, true);
             $this->close($fresh, $unit, BookingStatus::Cancelled, $reason, $by, 'Бронь снята');
             $booking->setRawAttributes($fresh->getAttributes(), true);
         });
@@ -164,7 +164,7 @@ class BookingService
      *
      * @return array{0: Unit, 1: Booking}
      */
-    private function lockActive(Booking $booking, User $by): array
+    private function lockActive(Booking $booking, User $by, bool $decision = false): array
     {
         $unit = Unit::whereKey($booking->unit_id)->lockForUpdate()->firstOrFail();
         $fresh = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
@@ -175,6 +175,9 @@ class BookingService
         }
         if (! SalesAccess::canManageBooking($by, $fresh)) {
             throw new ActionRefused('Эта бронь вам недоступна.');
+        }
+        if ($decision && $fresh->needsDecision() && $by->role !== Role::Director) {
+            throw new ActionRefused('Бронь с задатком после срока решает руководитель.');
         }
 
         return [$unit, $fresh];

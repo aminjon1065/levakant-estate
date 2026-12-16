@@ -137,3 +137,20 @@ it('shows booking history in Dushanbe time without duplicating the extension', f
         ->and($lines)->toContain('Способ задатка: — → Перевод')
         ->and(collect($lines)->filter(fn ($l) => str_starts_with($l, 'Срок брони'))->count())->toBe(2); // создание и продление, обновление срока не дублируется
 });
+
+it('does not let a stale manual status change overwrite a reservation', function () {
+    $stale = Unit::find($this->unit->id);
+    $this->service->create($this->unit, $this->client, $this->m);
+    expect(fn () => app(StatusChanger::class)->change($stale, UnitStatus::Unavailable, director(), 'x'))->toThrow(StatusTransitionNotAllowed::class);
+    expect($this->unit->fresh()->status)->toBe(UnitStatus::Reserved);
+});
+
+it('leaves a booking with a deposit past its term to the director', function () {
+    $b = $this->service->create($this->unit, $this->client, $this->m);
+    $this->service->recordDeposit($b, 5000, now(), DepositMethod::Cash, $this->m);
+    $this->travel(8)->days();
+    expect(fn () => $this->service->extend($b, now()->addDays(3), 'ещё', $this->m))->toThrow(ActionRefused::class, 'после срока решает руководитель')
+        ->and(fn () => $this->service->cancel($b, 'отмена', $this->m))->toThrow(ActionRefused::class, 'после срока решает руководитель');
+    $this->service->cancel($b, 'Решение руководителя', director());
+    expect($b->fresh()->status)->toBe(BookingStatus::Cancelled)->and($this->unit->fresh()->status)->toBe(UnitStatus::Free);
+});

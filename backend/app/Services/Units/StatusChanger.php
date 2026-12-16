@@ -29,12 +29,16 @@ class StatusChanger
             throw new InvalidArgumentException('Укажите причину смены статуса');
         }
 
-        $from = $unit->status;
-        if (! in_array($to, self::ALLOWED[$from->value] ?? [], true)) {
-            throw StatusTransitionNotAllowed::between($from, $to);
-        }
+        DB::transaction(function () use ($unit, $to, $by, $reason) {
+            $locked = Unit::whereKey($unit->id)->lockForUpdate()->firstOrFail();
+            $from = $locked->status;
+            if (! in_array($to, self::ALLOWED[$from->value] ?? [], true)) {
+                throw StatusTransitionNotAllowed::between($from, $to);
+            }
 
-        DB::transaction(fn () => $this->apply($unit, $to, $by, $reason));
+            $this->apply($locked, $to, $by, $reason);
+            $unit->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /** Без таблицы ручных переходов: вызывают сервисы броней и сделок, которые сами проверили право. */
