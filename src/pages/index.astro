@@ -5,15 +5,16 @@ import BottomBar from '../components/BottomBar.astro';
 import Footer from '../components/Footer.astro';
 import Model3D from '../components/Model3D.astro';
 import { SITE, INSTALLMENT } from '../lib/site';
-import { layouts, zones, FLOORS, HERO_BANDS, PLANS, planFrom, minPrice, monthly } from '../lib/data';
+import { layouts, layoutById, zones, FLOORS, HERO_BANDS, PLANS, planFrom, minPrice, monthly } from '../lib/data';
 import { fmt, area } from '../lib/format';
+import { PLAN_FLOORS, unitCode } from '../lib/units';
 
 // Подпись этажа на фасаде: «5 этаж · 14 квартир · от 193 160 сомони»
 const bands = HERO_BANDS.map((b) => {
   const floor = FLOORS.find((f) => f.key === b.key)!;
   const count = zones[floor.plan].length;
   const name = b.key === 'M' ? 'Мансарда' : floor.title;
-  return { ...b, tag: `${name} · ${count} квартир · от ${fmt(planFrom(floor.plan))} сомони` };
+  return { ...b, name, count, tag: `${name} · ${count} квартир · от ${fmt(planFrom(floor.plan))} сомони` };
 });
 const start = bands.find((b) => b.key === '5')!;
 
@@ -21,6 +22,10 @@ const minAll = Math.min(...layouts.map(minPrice));
 const minArea = Math.min(...layouts.map((l) => l.total));
 const maxArea = Math.max(...layouts.map((l) => l.total));
 const maxMonths = Math.max(...INSTALLMENT.months);
+
+// Число комнат в каждом помещении по коду — скрипт считает по нему «от» из живых данных
+const roomsByCode: Record<string, number> = {};
+for (const { key, plan } of PLAN_FLOORS) zones[plan].forEach((z, i) => (roomsByCode[unitCode(key, i)] = layoutById(z.id).r));
 
 const types = [1, 2, 4].map((r) => {
   const list = layouts.filter((l) => l.r === r);
@@ -83,6 +88,8 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
                   data-top={b.top}
                   data-h={b.h}
                   data-tag={b.tag}
+                  data-name={b.name}
+                  data-count={b.count}
                   aria-label={b.aria}
                   aria-pressed={b.key === start.key ? 'true' : 'false'}
                   style={`top:${b.top}%;height:${b.h}%`}
@@ -101,7 +108,7 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
         <div class="hero__text">
           <div class="eyebrow hero__eyebrow">Улица Н. Абдуллоева</div>
           <h1 class="display hero__h">Дом в&nbsp;центре Леваканта</h1>
-          <p class="hero__p">Квартиры от {Math.round(minArea)} до {Math.round(maxArea)} м² в новом доме. Рассрочка без переплаты до {maxMonths} месяцев, первый взнос от {INSTALLMENT.downMin}%.</p>
+          <p class="hero__p">Квартиры от {Math.round(minArea)} до {Math.round(maxArea)} м² в новом доме. <span data-live="hero">Рассрочка без переплаты до {maxMonths} месяцев, первый взнос от {INSTALLMENT.downMin}%.</span></p>
           <div class="hero__cta">
             <a class="btn hero__btn" href="/etazh/">
               <span>Выбрать квартиру</span>
@@ -111,7 +118,7 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
           </div>
           <dl class="hero__facts">
             <div><dt class="num">от {fmt(minAll)}</dt><dd>сомони</dd></div>
-            <div><dt class="num">0%</dt><dd>рассрочка до {maxMonths} мес.</dd></div>
+            <div><dt class="num">0%</dt><dd data-live="heroMonths">рассрочка до {maxMonths} мес.</dd></div>
             <div><dt class="num">{SITE.handover}</dt><dd>сдача дома</dd></div>
           </dl>
         </div>
@@ -148,17 +155,17 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
       </div>
     </section>
 
-    <section class="sec wrap" id="prices">
+    <section class="sec wrap" id="prices" data-rooms={JSON.stringify(roomsByCode)}>
       <div class="eyebrow">Цены и оплата</div>
       <h2 class="display sec__h">Цены и рассрочка</h2>
       <div class="types">
         {
           types.map((t, i) => (
-            <a class="card types__it rv" href="/etazh/" style={`--d:${i * 80}ms`}>
+            <a class="card types__it rv" href="/etazh/" style={`--d:${i * 80}ms`} data-type={t.r}>
               <div class="eyebrow">{t.title}</div>
               <div class="display types__a">{t.range} <span>м²</span></div>
-              <div class="types__p">от {t.from} сомони</div>
-              <div class="types__m">в рассрочку от {t.month} сомони в месяц</div>
+              <div class="types__p" data-type-from>от {t.from} сомони</div>
+              <div class="types__m" data-type-month>в рассрочку от {t.month} сомони в месяц</div>
               <div class="types__go">
                 <span>Смотреть на плане</span>
                 <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
@@ -172,14 +179,14 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
           <div class="num pay__n">0%</div>
           <div>
             <h3>Рассрочка от застройщика</h3>
-            <p>Без переплаты и без банка: первый взнос от {INSTALLMENT.downMin}%, остаток — равными платежами до {maxMonths} месяцев.</p>
+            <p data-live="pay">Без переплаты и без банка: первый взнос от {INSTALLMENT.downMin}%, остаток — равными платежами до {maxMonths} месяцев.</p>
           </div>
         </div>
         <div class="pay__it rv">
-          <div class="num pay__n">−{INSTALLMENT.fullPayDiscount}%</div>
+          <div class="num pay__n" data-live="discount">−{INSTALLMENT.fullPayDiscount}%</div>
           <div>
             <h3>Оплата сразу</h3>
-            <p>Скидка {INSTALLMENT.fullPayDiscount}% от цены квартиры. Цена фиксируется в договоре.</p>
+            <p data-live="discountText">Скидка {INSTALLMENT.fullPayDiscount}% от цены квартиры. Цена фиксируется в договоре.</p>
           </div>
         </div>
       </div>
@@ -191,7 +198,10 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
 </Base>
 
 <script>
-  import { page } from '../scripts/common';
+  import { page, fmt } from '../scripts/common';
+  import { loadInventory, floorStats } from '../scripts/inventory';
+  import { installmentFor } from '../scripts/etazh-view';
+  import { floorTag, freeFromByRooms, installmentTexts } from '../scripts/home-view';
 
   const hero = document.querySelector<HTMLElement>('[data-hero]');
   if (hero) {
@@ -225,6 +235,39 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
       });
     }
     tag.href = page('etazh/', '#f=5');
+
+    // ——— Живое наличие и цены: пока данных нет (или сервера нет), остаются подписи из сборки ———
+    loadInventory().then((inv) => {
+      if (!inv.live) return;
+      rail.forEach((b) => {
+        const key = b.dataset.floor || '';
+        const st = floorStats(inv, key);
+        b.dataset.tag = floorTag(b.dataset.name || '', st.count, st, true, b.dataset.tag || '', fmt);
+        if (b.getAttribute('aria-pressed') === 'true') tagText.textContent = b.dataset.tag;
+      });
+
+      const rooms: Record<string, number> = JSON.parse(document.getElementById('prices')?.dataset.rooms || '{}');
+      document.querySelectorAll<HTMLElement>('[data-type]').forEach((card) => {
+        const from = freeFromByRooms(inv, Number(card.dataset.type), (code) => rooms[code]);
+        const priceEl = card.querySelector<HTMLElement>('[data-type-from]');
+        const monthEl = card.querySelector<HTMLElement>('[data-type-month]');
+        const plan = from === null ? null : installmentFor(from, inv.installment);
+        if (priceEl) priceEl.textContent = from === null ? 'нет в продаже' : `от ${fmt(from)} сомони`;
+        if (monthEl) {
+          // Строку не убираем из потока — карточка не меняет высоту
+          monthEl.style.visibility = plan ? '' : 'hidden';
+          if (plan) monthEl.textContent = `в рассрочку от ${fmt(plan.monthly)} сомони в месяц`;
+        }
+      });
+
+      const texts = installmentTexts(inv.installment);
+      if (texts) {
+        document.querySelectorAll<HTMLElement>('[data-live]').forEach((n) => {
+          const t = texts[n.dataset.live as keyof typeof texts];
+          if (t) n.textContent = t;
+        });
+      }
+    });
 
     // ——— Свет по времени Леваканта (UTC+5) ———
     const clock = hero.querySelector<HTMLElement>('[data-clock]');

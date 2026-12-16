@@ -3,12 +3,16 @@ import Base from '../../layouts/Base.astro';
 import Header from '../../components/Header.astro';
 import BottomBar from '../../components/BottomBar.astro';
 import { layouts, FLOORS, PLANS } from '../../lib/data';
+import { INVENTORY_NOTE } from '../../scripts/inventory';
 
 // Справочник для скрипта страницы: планировки, этажи и цена за м²
 const catalog = {
   layouts: Object.fromEntries(layouts.map((l) => [l.id, { kind: l.title, area: l.as, total: l.total, side: l.side, ar: l.ar }])),
   floors: Object.fromEntries(FLOORS.map((f) => [f.key, { title: f.title, plan: f.plan, pxm: PLANS[f.plan].pxm }])),
 };
+
+// Сайт собран с адресом сервера: пометку «уточняйте» показываем, только если данные так и не пришли
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 
 const title = 'Семейный выбор — Retan Plaza';
 const description = 'Список понравившихся квартир с ценами и платежами. Отправьте его семье одной ссылкой.';
@@ -43,6 +47,8 @@ const description = 'Список понравившихся квартир с �
       <input type="text" readonly data-link />
     </label>
 
+    <p class="fm__note" data-note hidden={hasApi}>{INVENTORY_NOTE}</p>
+
     <div class="fm__list" data-list></div>
 
     <div class="fm__total" data-total hidden>
@@ -65,6 +71,9 @@ const description = 'Список понравившихся квартир с �
 
 <script>
   import { BASE, page, param, fmt, favs, setFavs } from '../../scripts/common';
+  import { fallbackInventory, loadInventory, layoutOnFloor, type Inventory } from '../../scripts/inventory';
+  import { installmentFor } from '../../scripts/etazh-view';
+  import { familyLine } from '../../scripts/home-view';
 
   type Cat = {
     layouts: Record<string, { kind: string; area: string; total: number; side: string; ar: number }>;
@@ -86,6 +95,12 @@ const description = 'Список понравившихся квартир с �
     const fromLink = (param('ids') || '').split(',').filter(valid);
     let shared = fromLink.length > 0;
     let keys = shared ? fromLink : favs().filter(valid);
+
+    // Пока сервер не ответил — данные сборки, как раньше; ответ перерисовывает список на месте
+    let inv: Inventory = fallbackInventory();
+    let settled = false;
+    const note = $('[data-note]');
+    const waitLive = note.hidden;
 
     const shareLink = () => location.href.split('#')[0] + '#ids=' + keys.join(',');
 
@@ -120,9 +135,19 @@ const description = 'Список понравившихся квартир с �
         const a = el('div', 'display fm__a', l.area);
         a.append(el('small', '', 'м²'));
         body.append(a, el('div', 'fm__m', l.side));
-        const p = el('div', 'fm__price');
-        p.append(el('b', '', `${fmt(price)} сомони`), el('span', '', `${fmt((price * 0.7) / 24)} в месяц в рассрочку`));
+        // Живые данные: свободные с актуальной ценой; свободных нет — самая низкая цена остаётся, приглушённой
+        const here = inv.live ? layoutOnFloor(inv, id, floor) : null;
+        const lowest = inv.live ? layoutOnFloor({ ...inv, live: false }, id, floor).minFreePrice : null;
+        const shown = here && here.free ? here.minFreePrice : lowest;
+        const plan = shown !== null && shown !== undefined ? installmentFor(shown, inv.installment) : null;
+        const p = el('div', plan && here && !here.free ? 'fm__price is-off' : 'fm__price');
+        if (plan && shown !== null) {
+          p.append(el('b', '', `${fmt(shown)} сомони`), el('span', '', `${fmt(plan.monthly)} в месяц в рассрочку`));
+        } else {
+          p.append(el('b', '', `${fmt(price)} сомони`), el('span', '', `${fmt((price * 0.7) / 24)} в месяц в рассрочку`));
+        }
         body.append(p);
+        if (here) body.append(el('div', here.free ? 'fm__avail' : 'fm__avail is-off', familyLine(here.free ?? 0)));
 
         const act = el('div', 'fm__btns');
         const open = el('a', 'btn btn--ink', 'Открыть квартиру');
@@ -148,6 +173,7 @@ const description = 'Список понравившихся квартир с �
       $('[data-actions]').hidden = !has;
       $('[data-total]').hidden = !has;
       $('[data-shared]').hidden = !(shared && has);
+      note.hidden = !(has && !inv.live && (!waitLive || settled));
       $('[data-count]').textContent = `В списке: ${keys.length}. Цены и наличие подтверждает отдел продаж.`;
       if (has) {
         const text = `Посмотри квартиры в Retan Plaza, которые мне понравились: ${shareLink()}`;
@@ -182,6 +208,11 @@ const description = 'Список понравившихся квартир с �
     });
 
     render();
+    loadInventory().then((live) => {
+      inv = live;
+      settled = true;
+      render();
+    });
   }
 </script>
 
@@ -303,6 +334,24 @@ const description = 'Список понравившихся квартир с �
     font-weight: 600;
   }
   .fm__list :global(.fm__price span) {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fm__list :global(.fm__price.is-off b) {
+    color: var(--muted);
+  }
+  .fm__list :global(.fm__avail) {
+    margin-top: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .fm__list :global(.fm__avail.is-off) {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .fm__note {
+    margin-top: 16px;
     font-size: 13px;
     color: var(--muted);
   }
