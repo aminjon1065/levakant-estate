@@ -46,6 +46,8 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            // Папка с mysqldump для резервных копий, если его нет в PATH (DB_DUMP_BINARY_PATH); пусто — искать в PATH.
+            'dump' => array_filter(['dump_binary_path' => env('DB_DUMP_BINARY_PATH')]),
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),

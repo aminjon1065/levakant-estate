@@ -7,6 +7,7 @@ it('schedules queue, backups and cleanup', function () {
     expect($events->first(fn ($e) => str_contains($e[0], 'queue:work --stop-when-empty'))[1])->toBe('* * * * *')
         ->and($events->first(fn ($e) => str_contains($e[0], 'backup:run'))[1])->toBe('0 3 * * *')
         ->and($events->first(fn ($e) => str_contains($e[0], 'backup:clean'))[1])->toBe('30 3 * * *')
+        ->and($events->first(fn ($e) => str_contains($e[0], 'backup:monitor'))[1])->toBe('0 9 * * *')
         ->and(config('backup.cleanup.default_strategy.keep_all_backups_for_days'))->toBe(30);
 });
 
@@ -19,6 +20,7 @@ it('never schedules the activity log cleanup and keeps history effectively forev
 it('runs the queue worker without overlapping and in the app timezone', function () {
     $queue = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'queue:work'));
     expect($queue->withoutOverlapping)->toBeTrue()
+        ->and($queue->expiresAt)->toBe(5)
         ->and($queue->command)->toContain('--max-time=50')
         ->and((string) $queue->timezone)->toBe('Asia/Dushanbe');
 });
