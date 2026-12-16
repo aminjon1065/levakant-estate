@@ -129,6 +129,34 @@ it('keeps the price, area and discounts of the deal\'s moment on edit', function
         ->standard_discount->toBe((int) round($list * 10 / 100));
 });
 
+it('keeps a hand-entered list price for approval after the lot gets a catalog price', function () {
+    $lot = Unit::where('type', 'commercial')->firstOrFail();
+    $deal = $this->deals->create(($this->sale)(['unit' => $lot, 'listPrice' => 900000]), $this->m);
+    expect($deal->manual_list_price)->toBeTrue()
+        ->and(ActivityPresenter::changes(Activity::forSubject($deal)->sole()))->toContain('Цена введена вручную: — → да');
+
+    $lot->update(['custom_price' => 1000000]);
+    $this->deals->update($deal, ($this->sale)(['unit' => $lot, 'note' => 'Позвонить в пятницу']), $this->m);
+    expect($deal->fresh())->status->toBe(DealStatus::Pending)->approval_reasons->toBe(['no_list_price'])->list_price->toBe(900000)
+        ->and($lot->fresh()->status)->toBe(UnitStatus::Reserved);
+
+    $this->deals->update($deal, ($this->sale)(['unit' => $lot, 'listPrice' => 950000]), director());
+    expect($deal->fresh())->status->toBe(DealStatus::Pending)->list_price->toBe(950000);
+    $this->deals->approve($deal, director());
+    $this->deals->update($deal->fresh(), ($this->sale)(['unit' => $lot, 'listPrice' => 960000]), director());
+    expect($deal->fresh())->status->toBe(DealStatus::Active)->list_price->toBe(960000)->manual_list_price->toBeTrue();
+});
+
+it('prices a pending lease turned into a sale as a new sale', function () {
+    $lot = Unit::where('type', 'commercial')->firstOrFail();
+    $deal = $this->deals->create(($this->sale)(['unit' => $lot, 'kind' => DealKind::Lease, 'payment' => null, 'leaseRate' => 12000,
+        'leaseFrom' => today(), 'leaseTo' => today()->addYear()]), $this->m);
+    expect($deal->manual_list_price)->toBeFalse();
+    $this->deals->update($deal, ($this->sale)(['unit' => $lot, 'listPrice' => 900000]), $this->m);
+    expect($deal->fresh())->kind->toBe(DealKind::Sale)->list_price->toBe(900000)->manual_list_price->toBeTrue()
+        ->approval_reasons->toBe(['no_list_price']);
+});
+
 it('judges a pending deal by its author, whoever edits it', function () {
     $deal = $this->deals->create(($this->sale)(['discountType' => DiscountType::Amount, 'discountValue' => 1000]), $this->m);
     $this->deals->update($deal, ($this->sale)(['discountType' => DiscountType::Amount, 'discountValue' => 2000]), director());

@@ -34,6 +34,7 @@ class Deal extends Model
             'ended_at' => 'datetime',
             'area' => 'decimal:2',
             'list_price' => 'integer',
+            'manual_list_price' => 'boolean',
             'full_pay_discount' => 'integer',
             'standard_discount' => 'integer',
             'discount_value' => 'integer',
@@ -52,7 +53,7 @@ class Deal extends Model
         return LogOptions::defaults()
             ->logOnly([
                 'status', 'kind', 'manager_id', 'deal_date', 'area',
-                'list_price', 'payment', 'full_pay_discount', 'standard_discount', 'discount_type', 'discount_value', 'own_discount', 'final_price',
+                'list_price', 'manual_list_price', 'payment', 'full_pay_discount', 'standard_discount', 'discount_type', 'discount_value', 'own_discount', 'final_price',
                 'deposit', 'down_payment', 'installment_months', 'lease_rate', 'lease_from', 'lease_to', 'note',
                 'approval_reasons', 'decided_at', 'decision_note', 'ended_at', 'end_reason',
             ])

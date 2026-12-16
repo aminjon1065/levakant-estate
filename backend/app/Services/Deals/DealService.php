@@ -30,13 +30,22 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * Порядок блокировок во всех действиях: помещение → сделка → бронь → покупатели по возрастанию id → заявки
- * (так же, как в BookingService и LeadFunnel). Решения принимаются по перечитанным строкам,
- * обычные (неблокирующие) чтения идут только после блокировок: покупателей сделки тоже читаем блокирующим
- * чтением, чтобы снимок транзакции не сложился раньше блокировки клиентов.
+ * Порядок блокировок во всех действиях: помещение → сделка → бронь → строки deal_buyers сделки → покупатели
+ * по возрастанию id → заявки (так же, как в BookingService и LeadFunnel). Решения принимаются по перечитанным
+ * строкам, обычные (неблокирующие) чтения идут только после блокировок. Покупателей сделки читаем блокирующим
+ * чтением: обычное сложило бы снимок транзакции (REPEATABLE READ) раньше блокировки клиентов, а по этому снимку
+ * LeadFunnel решает, куда вернуть заявки.
+ *
+ * У самой новой сделки это чтение держит и промежуток индекса deal_buyers за её строками, а create вставляет туда
+ * строки уже после блокировки своих клиентов. При общем покупателе две транзакции изредка блокируют друг друга;
+ * MySQL прерывает одну, и Laravel повторяет её (до ATTEMPTS раз). Повтор безопасен: каждая попытка заново читает
+ * и пишет всё внутри замыкания, а при откате пропадают и её записи, и события «после фиксации».
  */
 class DealService
 {
+    /** Попыток транзакции при взаимной блокировке. */
+    private const ATTEMPTS = 3;
+
     public function __construct(
         private DealPricing $pricing,
         private StatusChanger $statuses,
@@ -59,12 +68,12 @@ class DealService
             // Дальше цена и причины считаются по перечитанным помещению и брони, а не по форме.
             $input = new DealInput(...array_merge(get_object_vars($input), ['unit' => $unit, 'booking' => $booking]));
             $project = $unit->project;
-            // Цена по прайсу = цена брони → цена помещения → введённая вручную.
-            $quote = $this->quote($input, $booking?->price ?? $unit->price ?? $input->listPrice, $project->full_pay_discount);
-            $reasons = $by->isDirector() ? [] : $this->approvalReasons($input, $quote, $project);
+            [$listPrice, $manual] = $this->listPrice($input);
+            $quote = $this->quote($input, $listPrice, $project->full_pay_discount);
+            $reasons = $by->isDirector() ? [] : $this->approvalReasons($input, $quote, $project, $manual);
 
             try {
-                $deal = Deal::create(array_merge($this->terms($input, $quote, $project->full_pay_discount), [
+                $deal = Deal::create(array_merge($this->terms($input, $quote, $project->full_pay_discount, $manual), [
                     'unit_id' => $unit->id,
                     'booking_id' => $booking?->id,
                     'manager_id' => $input->manager->id,
@@ -92,7 +101,7 @@ class DealService
             }
 
             return $deal->refresh();
-        });
+        }, self::ATTEMPTS);
     }
 
     public function approve(Deal $deal, User $by): void
@@ -106,7 +115,7 @@ class DealService
 
             $this->activatePending($fresh, $unit, $booking, $by, ['decided_by' => $by->id, 'decided_at' => now()->startOfSecond()]);
             $deal->setRawAttributes($fresh->getAttributes(), true);
-        });
+        }, self::ATTEMPTS);
     }
 
     public function reject(Deal $deal, string $reason, User $by): void
@@ -128,11 +137,11 @@ class DealService
                 $this->statuses->apply($unit, UnitStatus::Free, $by, 'Сделка отклонена');
             }
             $deal->setRawAttributes($fresh->getAttributes(), true);
-        });
+        }, self::ATTEMPTS);
     }
 
     /**
-     * Правка: помещение и бронь не меняются, цена и площадь — на момент сделки (см. listPriceOnUpdate).
+     * Правка: помещение и бронь не меняются, цена и площадь — на момент сделки (см. listPrice).
      * На согласовании причины считаются заново как для автора сделки; не осталось — сделка начинает действовать.
      * Действующую правит только руководитель: статус не меняется, причины не считаются.
      */
@@ -176,8 +185,9 @@ class DealService
             $fullPay = $fresh->payment === PaymentMethod::Full && $fresh->full_pay_discount !== null
                 ? $fresh->full_pay_discount
                 : $project->full_pay_discount;
-            $quote = $this->quote($input, $this->listPriceOnUpdate($fresh, $input), $fullPay);
-            $changes = array_merge($this->terms($input, $quote, $fullPay), [
+            [$listPrice, $manual] = $this->listPrice($input, $fresh);
+            $quote = $this->quote($input, $listPrice, $fullPay);
+            $changes = array_merge($this->terms($input, $quote, $fullPay, $manual), [
                 'manager_id' => $input->manager->id,
                 'kind' => $input->kind,
             ]);
@@ -189,7 +199,7 @@ class DealService
                 $fresh->update($changes);
                 $this->funnel->onBuyersChanged($fresh, array_values(array_diff($buyerIds, $oldIds)), array_values(array_diff($oldIds, $buyerIds)));
             } else {
-                $reasons = $fresh->creator->isDirector() ? [] : $this->approvalReasons($input, $quote, $project);
+                $reasons = $fresh->creator->isDirector() ? [] : $this->approvalReasons($input, $quote, $project, $manual);
                 $changes['approval_reasons'] = array_map(fn (ApprovalReason $r) => $r->value, $reasons);
                 if ($reasons === []) {
                     $this->activatePending($fresh, $unit, $booking, $by, $changes);
@@ -200,7 +210,7 @@ class DealService
 
             $deal->setRawAttributes($fresh->getAttributes(), true);
             $deal->unsetRelation('buyers');
-        });
+        }, self::ATTEMPTS);
     }
 
     /** Помещение — «Свободно», бронь остаётся «перешла в сделку»: задаток и возвраты в этапе 2 — заметкой. */
@@ -222,7 +232,7 @@ class DealService
             $this->statuses->apply($unit, UnitStatus::Free, $by, "Сделка расторгнута: {$reason}");
             $this->funnel->onDealTerminated($fresh);
             $deal->setRawAttributes($fresh->getAttributes(), true);
-        });
+        }, self::ATTEMPTS);
     }
 
     /** Новая дата «по» действующей аренды; пишется в журнал как правка сделки. */
@@ -240,7 +250,7 @@ class DealService
 
             $fresh->update(['lease_to' => $leaseTo->toDateString()]);
             $deal->setRawAttributes($fresh->getAttributes(), true);
-        });
+        }, self::ATTEMPTS);
     }
 
     /** Аренда завершена, лот снова «Свободно». Заявки остаются «Сделка»: сделка состоялась. */
@@ -255,16 +265,17 @@ class DealService
             $fresh->update(['status' => DealStatus::Completed, 'ended_at' => now()->startOfSecond()]);
             $this->statuses->apply($unit, UnitStatus::Free, $by, "Аренда по сделке №{$fresh->id} завершена");
             $deal->setRawAttributes($fresh->getAttributes(), true);
-        });
+        }, self::ATTEMPTS);
     }
 
     /**
      * Почему сделку менеджера должен одобрить руководитель. Для руководителя не вызывается.
      * У аренды цены нет: $quote — null, причина одна — «аренда».
+     * $manualListPrice — цена по прайсу введена вручную; не передан — как при оформлении (у брони и помещения цены нет).
      *
      * @return list<ApprovalReason>
      */
-    public function approvalReasons(DealInput $input, ?DealQuote $quote, Project $project): array
+    public function approvalReasons(DealInput $input, ?DealQuote $quote, Project $project, ?bool $manualListPrice = null): array
     {
         if ($input->kind === DealKind::Lease) {
             return [ApprovalReason::Lease];
@@ -274,7 +285,7 @@ class DealService
         }
 
         $reasons = [];
-        if (($input->booking?->price ?? $input->unit->price) === null) {
+        if ($manualListPrice ?? $this->listPrice($input)[1]) {
             $reasons[] = ApprovalReason::NoListPrice;
         }
         $overLimit = match ($input->discountValue === null ? null : $input->discountType) {
@@ -453,13 +464,13 @@ class DealService
     }
 
     /** Условия сделки: поля, которые к виду сделки или способу оплаты не относятся, — пустые. */
-    private function terms(DealInput $input, ?DealQuote $quote, int $fullPayDiscount): array
+    private function terms(DealInput $input, ?DealQuote $quote, int $fullPayDiscount, bool $manualListPrice): array
     {
         $note = trim((string) $input->note);
         $terms = [
             'deal_date' => $input->date->toDateString(),
             'note' => $note === '' ? null : $note,
-            'list_price' => null, 'payment' => null, 'full_pay_discount' => null, 'standard_discount' => null,
+            'list_price' => null, 'manual_list_price' => false, 'payment' => null, 'full_pay_discount' => null, 'standard_discount' => null,
             'discount_type' => null, 'discount_value' => null, 'own_discount' => null, 'final_price' => null,
             'down_payment' => null, 'installment_months' => null,
             'lease_rate' => null, 'lease_from' => null, 'lease_to' => null,
@@ -477,6 +488,7 @@ class DealService
 
         return array_merge($terms, [
             'list_price' => $quote->listPrice,
+            'manual_list_price' => $manualListPrice,
             'payment' => $input->payment,
             'full_pay_discount' => $input->payment === PaymentMethod::Full ? $fullPayDiscount : null,
             'standard_discount' => $quote->standardDiscount,
@@ -521,20 +533,23 @@ class DealService
     }
 
     /**
-     * Правка не перечитывает цену помещения: цена брони, иначе сохранённая в сделке. Введённая вручную —
-     * только если у брони и помещения цены нет. Цена помещения — только сделке, у которой цены ещё не было
-     * (аренда на согласовании стала продажей).
+     * Цена по прайсу и введена ли она вручную.
+     * Оформление (и аренда на согласовании, ставшая продажей): цена брони → цена помещения → введённая.
+     * Правка продажи не перечитывает помещение: ручная цена остаётся ручной и правится вводом,
+     * иначе — цена брони или сохранённая в сделке.
+     *
+     * @return array{0: ?int, 1: bool}
      */
-    private function listPriceOnUpdate(Deal $deal, DealInput $input): ?int
+    private function listPrice(DealInput $input, ?Deal $deal = null): array
     {
-        if ($input->booking?->price !== null) {
-            return $input->booking->price;
+        if ($deal?->list_price !== null) {
+            return $deal->manual_list_price
+                ? [$input->listPrice ?? $deal->list_price, true]
+                : [$input->booking?->price ?? $deal->list_price, false];
         }
-        if ($input->unit->price === null) {
-            return $input->listPrice ?? $deal->list_price;
-        }
+        $catalog = $input->booking?->price ?? $input->unit->price;
 
-        return $deal->list_price ?? $input->unit->price;
+        return $catalog === null ? [$input->listPrice, true] : [$catalog, false];
     }
 
     /**

@@ -80,6 +80,7 @@ class ActivityPresenter
         'deal_date' => 'Дата сделки',
         'area' => 'Площадь, м²',
         'list_price' => 'Цена по прайсу',
+        'manual_list_price' => 'Цена введена вручную',
         'payment' => 'Способ оплаты',
         'full_pay_discount' => 'Скидка при полной оплате, %',
         'standard_discount' => 'Скидка за оплату сразу',
@@ -209,7 +210,7 @@ class ActivityPresenter
             if ($label === null || ($skipStatus && $field === 'status') || ($skipExpires && $field === 'expires_at')) {
                 continue;
             }
-            if (in_array($class, [Booking::class, Deal::class], true) && ($value === null || $value === []) && ! array_key_exists($field, $old)) {
+            if (in_array($class, [Booking::class, Deal::class], true) && in_array($value, [null, [], false], true) && ! array_key_exists($field, $old)) {
                 continue;
             }
             $from = array_key_exists($field, $old) ? self::value($class, $field, $old[$field]) : '—';
@@ -278,6 +279,7 @@ class ActivityPresenter
             'manager_id' => $value === null ? '—' : (User::find($value)?->name ?? '—'),
             'area' => $value === null ? '—' : str_replace('.', ',', (string) $value),
             'approval_reasons' => self::reasons($value),
+            'manual_list_price' => $value ? 'да' : 'нет',
             default => self::plain($value, $field),
         };
     }
