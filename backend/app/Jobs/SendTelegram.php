@@ -32,7 +32,7 @@ class SendTelegram implements ShouldQueue
         }
 
         if ($this->recipient === 'directors') {
-            $chats = User::where('role', Role::Director)->whereNotNull('telegram_chat_id')->where('telegram_chat_id', '!=', '')
+            $chats = User::where('role', Role::Director)->whereNull('blocked_at')->whereNotNull('telegram_chat_id')->where('telegram_chat_id', '!=', '')
                 ->pluck('telegram_chat_id')->all();
 
             if (count($chats) > 1) {
@@ -51,7 +51,7 @@ class SendTelegram implements ShouldQueue
 
         if (str_starts_with($this->recipient, 'user-only:')) {
             // Личные данные клиента: без чата у пользователя не отправляем никуда, в группу тоже.
-            $chat = User::find((int) substr($this->recipient, 10))?->telegram_chat_id;
+            $chat = self::chatOf(User::find((int) substr($this->recipient, 10)));
 
             if (filled($chat)) {
                 $telegram->send($chat, $this->html);
@@ -70,11 +70,17 @@ class SendTelegram implements ShouldQueue
         }
 
         if (str_starts_with($this->recipient, 'user:')) {
-            $chat = User::find((int) substr($this->recipient, 5))?->telegram_chat_id;
+            $chat = self::chatOf(User::find((int) substr($this->recipient, 5)));
 
             return filled($chat) ? $chat : $telegram->groupChatId();
         }
 
         return $telegram->groupChatId();
+    }
+
+    /** У закрывшего доступ чата нет, даже если привязка осталась. */
+    private static function chatOf(?User $user): ?string
+    {
+        return $user === null || $user->isBlocked() ? null : $user->telegram_chat_id;
     }
 }

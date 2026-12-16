@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Resources\Users\Actions\UserAccessActions;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -27,6 +28,11 @@ class UsersTable
                     ->label('Роль')
                     ->formatStateUsing(fn (?Role $state): ?string => $state?->label())
                     ->badge(),
+                TextColumn::make('blocked_at')
+                    ->label('Доступ')
+                    ->state(fn (User $record): ?string => $record->isBlocked() ? 'Доступ закрыт' : null)
+                    ->badge()
+                    ->color('danger'),
                 IconColumn::make('mfa')
                     ->label('2FA')
                     ->boolean()
@@ -43,6 +49,8 @@ class UsersTable
             ])
             ->recordActions([
                 EditAction::make(),
+                UserAccessActions::block(),
+                UserAccessActions::unblock(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

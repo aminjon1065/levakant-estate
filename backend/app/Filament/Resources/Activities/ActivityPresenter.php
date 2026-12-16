@@ -188,6 +188,12 @@ class ActivityPresenter
         if ($activity->event === 'telegram_unlinked') {
             return ['Отвязал Telegram'];
         }
+        if ($activity->event === 'blocked') {
+            return ['Закрыл доступ'];
+        }
+        if ($activity->event === 'unblocked') {
+            return ['Открыл доступ'];
+        }
         if ($activity->event === 'buyers_changed' && $class === Deal::class) {
             return self::buyerLines($activity);
         }

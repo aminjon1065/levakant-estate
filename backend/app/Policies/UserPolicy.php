@@ -34,7 +34,18 @@ class UserPolicy
 
     public function delete(User $user, User $model): bool
     {
+        return $this->update($user, $model) && ! $user->is($model) && ! $model->hasDeals();
+    }
+
+    /** Закрыть доступ вместо удаления: правила как при правке, себя — нельзя. */
+    public function block(User $user, User $model): bool
+    {
         return $this->update($user, $model) && ! $user->is($model);
+    }
+
+    public function unblock(User $user, User $model): bool
+    {
+        return $this->block($user, $model);
     }
 
     public function deleteAny(User $user): bool
