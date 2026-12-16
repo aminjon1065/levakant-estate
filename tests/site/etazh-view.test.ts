@@ -1,5 +1,5 @@
 import { fallbackInventory, parseInventory } from '../../src/scripts/inventory';
-import { countFree, installmentFor, monthsLabel, unitView, zoneClass } from '../../src/scripts/etazh-view';
+import { countFree, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm, unitView, zoneClass } from '../../src/scripts/etazh-view';
 
 const live = parseInventory({
   installment: { down_min: 30, months: [6, 12, 18, 24], full_pay_discount: 5 },
@@ -46,4 +46,26 @@ test('данные помещения: сервер, иначе сборка п�
 test('свободных по списку кодов', () => {
   expect(countFree(live, ['5-10', '5-11', '5-12', '5-13', '5-99'])).toBe(2);
   expect(countFree(live, [])).toBe(0);
+});
+
+test('самая низкая цена среди помещений, независимо от статуса', () => {
+  expect(lowestPrice(live, ['5-10', '5-11', '5-13'], '5', 80.29)).toBe(441595);
+  expect(lowestPrice(live, ['5-12', '5-99'], '5', 80.29)).toBe(Math.round(80.29 * 6000));
+  expect(lowestPrice(live, ['4-01'], '4', 80.29)).toBeNull();
+  expect(lowestPrice(live, [], '5', 80.29)).toBeNull();
+});
+
+test('срок: выбор пользователя сохраняется, иначе самый длинный', () => {
+  expect(pickTerm([24, 6, 12], 12)).toBe(12);
+  expect(pickTerm([6, 12], 24)).toBe(12);
+  expect(pickTerm([6, 12], null)).toBe(12);
+  expect(pickTerm([], 24)).toBeNull();
+});
+
+test('месяцы в родительном падеже для «до N»', () => {
+  expect(monthsGen(1)).toBe('1 месяца');
+  expect(monthsGen(6)).toBe('6 месяцев');
+  expect(monthsGen(11)).toBe('11 месяцев');
+  expect(monthsGen(21)).toBe('21 месяца');
+  expect(monthsGen(24)).toBe('24 месяцев');
 });

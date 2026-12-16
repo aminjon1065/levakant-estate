@@ -14,6 +14,11 @@ export function monthsLabel(n: number): string {
   return `${n} ${word}`;
 }
 
+/** «до 1 месяца», «до 6 месяцев»: число с формой родительного падежа (без «до»). */
+export function monthsGen(n: number): string {
+  return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'месяца' : 'месяцев'}`;
+}
+
 /** Первый взнос и ежемесячный платёж — та же формула, что в lib/data. */
 export function installmentFor(price: number | null, inst: Inventory['installment']) {
   if (price === null) return null;
@@ -35,4 +40,16 @@ export function unitView(inv: Inventory, code: string, floorKey: string, total: 
 
 export function countFree(inv: Inventory, codes: string[]): number {
   return codes.filter((c) => inv.units[c]?.status === 'free').length;
+}
+
+/** Самая низкая цена среди помещений списка, без учёта статуса; null — цены нет ни у одного. */
+export function lowestPrice(inv: Inventory, codes: string[], floorKey: string, total: number): number | null {
+  const prices = codes.map((c) => unitView(inv, c, floorKey, total).price).filter((p): p is number => p !== null);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+/** Срок рассрочки: выбор пользователя, если он ещё есть в списке, иначе самый длинный. */
+export function pickTerm(months: number[], current: number | null): number | null {
+  if (!months.length) return null;
+  return current !== null && months.includes(current) ? current : Math.max(...months);
 }

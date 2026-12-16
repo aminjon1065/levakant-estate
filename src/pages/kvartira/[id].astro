@@ -4,6 +4,9 @@ import Header from '../../components/Header.astro';
 import { SITE, INSTALLMENT, waLink } from '../../lib/site';
 import { layouts, zones, PLANS, floorsOf, sideText, price, monthly, type Layout } from '../../lib/data';
 import { fmt } from '../../lib/format';
+import { unitCode } from '../../lib/units';
+import { INVENTORY_NOTE } from '../../scripts/inventory';
+import { monthsGen } from '../../scripts/etazh-view';
 import TOUR from '../../data/tour.json';
 
 export function getStaticPaths() {
@@ -20,6 +23,8 @@ const start = floors.find((f) => f.key === '5') ?? floors[floors.length - 1];
 const startPrice = price(l.total, start.plan);
 const side = sideText(l);
 const maxMonths = Math.max(...INSTALLMENT.months);
+// Коды помещений этой планировки на каждом этаже: по ним скрипт берёт наличие с сервера
+const codesOn = (f: (typeof floors)[number]) => zones[f.plan].flatMap((z, i) => (z.id === l.id ? [unitCode(f.key, i)] : [])).join(',');
 
 // Рум-тур: фото комнат по плану (src/data/tour.json). Точка съёмки — в % от картинки плана, dir — куда смотрит камера;
 // m — комната зеркальная к той, что на фото: картинка отражается по горизонтали
@@ -103,16 +108,18 @@ const description = `${l.title} квартира ${l.as} м² в новом до
                   .slice()
                   .reverse()
                   .map((f) => (
-                    <button class="chip" type="button" data-floor={f.key} data-plan={f.plan} data-title={f.title} aria-label={f.title} aria-pressed={f.key === start.key ? 'true' : 'false'}>
+                    <button class="chip" type="button" data-floor={f.key} data-plan={f.plan} data-title={f.title} data-codes={codesOn(f)} aria-label={f.title} aria-pressed={f.key === start.key ? 'true' : 'false'}>
                       {f.n}
+                      <i class="ap__free" data-free-n aria-hidden="true" hidden />
                     </button>
                   ))
               }
             </div>
           </div>
           <div class="ap__price">
-            <div class="ap__price-n"><span class="num" data-out="price">{fmt(startPrice)}</span> сомони</div>
-            <div class="ap__price-s"><span data-out="floorname">{start.title}</span> · <span data-out="pxm">{fmt(PLANS[start.plan].pxm)}</span> сомони за м²</div>
+            <div class="ap__price-n" data-price-n><span class="num" data-out="price">{fmt(startPrice)}</span><span data-cur> сомони</span></div>
+            <div class="ap__price-s"><span data-out="floorname">{start.title}</span><span data-pxm-wrap> · <span data-out="pxm">{fmt(PLANS[start.plan].pxm)}</span> сомони за м²</span></div>
+            <div class="ap__price-c" data-out="pricenote">{INVENTORY_NOTE}</div>
           </div>
         </section>
 
@@ -166,7 +173,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
               </li>
               <li>
                 <b>Оплата</b>
-                <span>Переводом на счёт застройщика: сразу со скидкой {INSTALLMENT.fullPayDiscount}% или в рассрочку до {maxMonths} месяцев.</span>
+                <span>Переводом на счёт застройщика: сразу со скидкой <span data-out="discount">{INSTALLMENT.fullPayDiscount}</span>% или в рассрочку до <span data-out="maxterm">{monthsGen(maxMonths)}</span>.</span>
               </li>
             </ol>
             <p>Покупаете из-за границы? Покажем квартиру по видеосвязи, договор — по доверенности на родственника, у нотариуса.</p>
@@ -182,7 +189,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
               <b data-out="down">{INSTALLMENT.downMin}% · {fmt((startPrice * INSTALLMENT.downMin) / 100)} сомони</b>
             </div>
             <input class="ap__range" id="down" type="range" min={INSTALLMENT.downMin} max="100" step="5" value={INSTALLMENT.downMin} />
-            <div class="ap__terms" role="group" aria-label="Срок рассрочки">
+            <div class="ap__terms" role="group" aria-label="Срок рассрочки" data-terms>
               {
                 INSTALLMENT.months.map((m) => (
                   <button type="button" data-term={m} aria-pressed={m === maxMonths ? 'true' : 'false'}>
@@ -304,8 +311,8 @@ const description = `${l.title} квартира ${l.as} м² в новом до
 
   <div class="apbar">
     <div>
-      <b><span data-out="barprice">{fmt(startPrice)}</span> сомони</b>
-      <span>от <span data-out="barmonth">{fmt(monthly(startPrice))}</span> в месяц</span>
+      <b><span data-out="barprice">{fmt(startPrice)}</span><span data-cur> сомони</span></b>
+      <span data-bar-month>от <span data-out="barmonth">{fmt(monthly(startPrice))}</span> в месяц</span>
     </div>
     <a class="btn btn--white" href={waLink(bookText)} rel="noopener" data-out="book2">Забронировать</a>
   </div>
@@ -313,61 +320,135 @@ const description = `${l.title} квартира ${l.as} м² в новом до
 
 <script>
   import { BASE, page, param, fmt, wa, favs, toggleFav } from '../../scripts/common';
+  import { fallbackInventory, loadInventory, layoutOnFloor, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
+  import { countFree, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm } from '../../scripts/etazh-view';
 
   const root = document.querySelector<HTMLElement>('[data-apt]');
   if (root) {
-    const PXM: Record<string, number> = { typ: 5500, f9: 5800, ph: 6200 };
     const all = (name: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-out="${name}"]`));
     const set = (name: string, text: string) => all(name).forEach((el) => (el.textContent = text));
     const href = (name: string, url: string) => all(name).forEach((el) => ((el as HTMLAnchorElement).href = url));
+    const NO_PRICE = 'по запросу';
+    const SOLD_NOTE = 'Все квартиры этой планировки на этаже проданы';
+    /** Сумма в сомони; null — «по запросу» без единицы измерения рядом. */
+    const setMoney = (name: string, v: number | null) =>
+      all(name).forEach((el) => {
+        el.textContent = v === null ? NO_PRICE : fmt(v);
+        const cur = el.parentElement?.querySelector<HTMLElement>('[data-cur]');
+        if (cur) cur.hidden = v === null;
+      });
 
     const id = root.dataset.id!;
     const total = Number(root.dataset.total);
     const kind = root.dataset.kind!;
     const area = root.dataset.area!;
     const floorBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-floor]'));
-    const termBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-term]'));
+    const termsEl = root.querySelector<HTMLElement>('[data-terms]')!;
     const minis = Array.from(root.querySelectorAll<HTMLElement>('[data-mini]'));
     const range = root.querySelector<HTMLInputElement>('#down')!;
     const favBtn = root.querySelector<HTMLButtonElement>('[data-fav]')!;
+    const priceN = root.querySelector<HTMLElement>('[data-price-n]')!;
+    const pxmWrap = root.querySelector<HTMLElement>('[data-pxm-wrap]')!;
+    const barMonth = document.querySelector<HTMLElement>('[data-bar-month]')!;
 
-    const state = { floor: root.dataset.floor!, term: 24, down: Number(range.value) };
+    // Первая отрисовка — по данным сборки (как раньше); живые данные перерисуют страницу на месте
+    const state = { floor: root.dataset.floor!, term: Math.max(...fallbackInventory().installment.months) as number | null, down: Number(range.value), touched: false, inv: fallbackInventory() as Inventory };
+
+    /** Сроки, минимальный взнос и скидка — из условий сервера (или сборки). Кнопки сроков перерисовываются только при смене набора. */
+    function applyInstallment() {
+      const inst = state.inv.installment;
+      const months = [...inst.months].sort((x, y) => x - y);
+      set('discount', String(inst.fullPayDiscount));
+      set('maxterm', months.length ? monthsGen(months[months.length - 1]) : '—');
+      range.min = String(inst.downMin);
+      state.down = state.touched ? Math.max(state.down, inst.downMin) : inst.downMin;
+      range.value = String(state.down);
+      state.term = pickTerm(months, state.term);
+      const key = months.join(',');
+      if (termsEl.dataset.key !== key) {
+        termsEl.dataset.key = key;
+        termsEl.replaceChildren(
+          ...months.map((m) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.dataset.term = String(m);
+            b.textContent = `${m} мес.`;
+            return b;
+          }),
+        );
+        termsEl.style.gridTemplateColumns = `repeat(${Math.min(Math.max(months.length, 1), 4)}, minmax(0, 1fr))`;
+      }
+    }
 
     function paint() {
+      const inv = state.inv;
+      const inst = inv.installment;
       const fb = floorBtns.find((b) => b.dataset.floor === state.floor) || floorBtns[0];
       const plan = fb.dataset.plan!;
       const floorTitle = fb.dataset.title!;
-      const price = Math.round(total * PXM[plan]);
 
-      floorBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === fb)));
+      // Чипы этажей: число свободных — только по живым данным
+      floorBtns.forEach((b) => {
+        const free = inv.live ? countFree(inv, (b.dataset.codes || '').split(',').filter(Boolean)) : null;
+        const n = b.querySelector<HTMLElement>('[data-free-n]');
+        if (free === null) b.removeAttribute('data-free');
+        else b.dataset.free = String(free);
+        b.classList.toggle('is-soldout', free === 0);
+        b.setAttribute('aria-label', free === 0 ? `${b.dataset.title}, свободных нет` : b.dataset.title!);
+        if (n) {
+          n.hidden = free === null;
+          n.textContent = free === null ? '' : String(free);
+        }
+        b.setAttribute('aria-pressed', String(b === fb));
+      });
       minis.forEach((m) => (m.hidden = m.dataset.mini !== plan));
-      set('price', fmt(price));
+
+      // Цена: свободные → минимальная из них; свободных нет → самая низкая на этаже, приглушённо; без сервера → по сборке
+      const codes = (fb.dataset.codes || '').split(',').filter(Boolean);
+      const view = layoutOnFloor(inv, id, state.floor);
+      const soldOut = inv.live && view.free === 0;
+      const price = inv.live && !soldOut ? view.minFreePrice : lowestPrice(inv, codes, state.floor, total);
+      const rate = inv.rates[state.floor] ?? null;
+      const code = inv.live ? view.firstFreeCode : null;
+      priceN.classList.toggle('is-muted', soldOut);
+      const noteEl = all('pricenote')[0];
+      noteEl.textContent = soldOut ? SOLD_NOTE : INVENTORY_NOTE;
+      noteEl.hidden = inv.live && !soldOut;
+      setMoney('price', price);
       set('floorname', floorTitle);
-      set('pxm', fmt(PXM[plan]));
+      pxmWrap.hidden = rate === null;
+      if (rate !== null) set('pxm', fmt(rate));
 
       // Рассрочка: при взносе 100% это оплата сразу со скидкой
       const full = state.down >= 100;
-      const first = full ? price * 0.95 : (price * state.down) / 100;
-      const rest = full ? 0 : price - first;
-      set('down', full ? 'Оплата сразу · скидка 5%' : `${state.down}% · ${fmt(first)} сомони`);
-      set('month', fmt(full ? first : rest / state.term));
-      set('monthlabel', full ? 'сомони сразу, со скидкой 5%' : `сомони в месяц · ${state.term} ${state.term === 24 ? 'месяца' : 'месяцев'}`);
-      set('cost', fmt(price));
-      set('first', fmt(first));
-      set('rest', fmt(rest));
-      termBtns.forEach((b) => {
-        b.setAttribute('aria-pressed', String(!full && Number(b.dataset.term) === state.term));
+      const disc = inst.fullPayDiscount;
+      const first = price === null ? null : full ? price * ((100 - disc) / 100) : (price * state.down) / 100;
+      const rest = price === null || first === null ? null : full ? 0 : price - first;
+      const term = state.term;
+      set('down', full ? `Оплата сразу · скидка ${disc}%` : price === null ? `${state.down}%` : `${state.down}% · ${fmt(first!)} сомони`);
+      set('month', price === null || term === null ? '—' : fmt(full ? first! : rest! / term));
+      set('monthlabel', price === null ? '' : full ? `сомони сразу, со скидкой ${disc}%` : term === null ? '' : `сомони в месяц · ${monthsLabel(term)}`);
+      set('cost', price === null ? '—' : fmt(price));
+      set('first', first === null ? '—' : fmt(first));
+      set('rest', rest === null ? '—' : fmt(rest));
+      Array.from(termsEl.querySelectorAll<HTMLButtonElement>('[data-term]')).forEach((b) => {
+        b.setAttribute('aria-pressed', String(!full && Number(b.dataset.term) === term));
         b.disabled = full;
       });
-      set('barprice', fmt(price));
-      set('barmonth', fmt((price * 0.7) / 24));
+      setMoney('barprice', price);
+      const bar = installmentFor(price, inst);
+      barMonth.hidden = bar === null;
+      if (bar) set('barmonth', fmt(bar.monthly));
 
-      const book = wa(`Здравствуйте! Хочу забронировать квартиру в Retan Plaza: ${kind}, ${area} м², ${floorTitle}. Цена ${fmt(price)} сомони.`);
+      const place = code ? `кв. ${code}, ` : '';
+      const priceText = price === null || soldOut ? '' : ` Цена ${fmt(price)} сомони.`;
+      const book = wa(`Здравствуйте! Хочу забронировать квартиру в Retan Plaza: ${kind}, ${area} м², ${place}${floorTitle}.${priceText}`);
       href('book', book);
       href('book2', book);
       href('back', page('etazh/', `#f=${state.floor}&a=${id}`));
       const link = location.href.split('#')[0] + '#f=' + state.floor;
-      href('share', 'https://wa.me/?text=' + encodeURIComponent(`Смотри квартиру в Retan Plaza: ${kind}, ${area} м², ${floorTitle}, ${fmt(price)} сомони. ${link}`));
+      const shareCost = price === null || soldOut ? '' : `, ${fmt(price)} сомони`;
+      href('share', 'https://wa.me/?text=' + encodeURIComponent(`Смотри квартиру в Retan Plaza: ${kind}, ${area} м², ${place}${floorTitle}${shareCost}. ${link}`));
 
       const key = `${id}@${state.floor}`;
       const on = favs().includes(key);
@@ -388,14 +469,15 @@ const description = `${l.title} квартира ${l.as} м² в новом до
         paint();
       }),
     );
-    termBtns.forEach((b) =>
-      b.addEventListener('click', () => {
-        state.term = Number(b.dataset.term);
-        paint();
-      }),
-    );
+    termsEl.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-term]');
+      if (!b) return;
+      state.term = Number(b.dataset.term);
+      paint();
+    });
     range.addEventListener('input', () => {
       state.down = Number(range.value);
+      state.touched = true;
       paint();
     });
     favBtn.addEventListener('click', () => {
@@ -405,7 +487,13 @@ const description = `${l.title} квартира ${l.as} м² в новом до
 
     const want = param('f');
     if (want && floorBtns.some((b) => b.dataset.floor === want)) state.floor = want;
+    applyInstallment();
     paint();
+    loadInventory().then((inv) => {
+      state.inv = inv;
+      applyInstallment();
+      paint();
+    });
   }
 
   // ——— Рум-тур: точки на плане и карточки открывают просмотр фото; листание стрелками, свайпом и по плану
@@ -627,6 +715,31 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     margin-top: 4px;
     font-size: 13px;
     color: var(--muted);
+  }
+  .ap__price-c {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ap__price-n.is-muted {
+    opacity: 0.5;
+  }
+  .ap__floors .chip {
+    position: relative;
+  }
+  .ap__free {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font: 500 9px/1 var(--f-text);
+    font-style: normal;
+    opacity: 0.65;
+  }
+  .ap__floors .chip.is-soldout {
+    opacity: 0.55;
+  }
+  .ap__floors .chip.is-soldout[aria-pressed='true'] {
+    opacity: 0.8;
   }
 
   .ap__info {
