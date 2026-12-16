@@ -2,24 +2,21 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Project;
+use App\Services\Units\UnitImporter;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(ProjectSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $rows = json_decode(file_get_contents(database_path('data/units.json')), true, flags: JSON_THROW_ON_ERROR);
+        app(UnitImporter::class)->import(Project::current(), $rows);
+
+        if (app()->environment('local')) {
+            $this->call(DemoUsersSeeder::class);
+        }
     }
 }
