@@ -23,3 +23,8 @@ brag-output/**/frames_v1/
 brag-output/**/stills/
 brag-output/**/work/fg/
 brag-output/**/.hyperframes/
+
+# локальные переменные окружения (шаблон .env.example остаётся в репозитории)
+.env
+.env.*
+!.env.example
