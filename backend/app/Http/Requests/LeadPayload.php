@@ -17,7 +17,7 @@ class LeadPayload
         return [
             'type' => ['required', Rule::enum(LeadType::class)],
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail) {
+            'phone' => ['bail', 'required', 'string', function (string $attribute, mixed $value, Closure $fail) {
                 if (Phone::normalize($value) === null) {
                     $fail('Проверьте номер телефона');
                 }

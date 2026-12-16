@@ -62,3 +62,7 @@ it('stores a WhatsApp click sent as plain text', function () {
 it('rejects a malformed click code', function () {
     $this->postJson('/api/v1/wa-clicks', ['code' => 'O0I1'])->assertStatus(422);
 });
+
+it('answers 422, not a server error, for a phone that is not a string', function () use ($valid) {
+    $this->postJson('/api/v1/leads', $valid(['phone' => ['a']]))->assertStatus(422)->assertJsonValidationErrors(['phone']);
+});
