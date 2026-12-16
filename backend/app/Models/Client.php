@@ -36,6 +36,12 @@ class Client extends Model
                 $client->contact_reminded_at = null;
             }
         });
+        // Модель могла устареть: в памяти отметки нет, а в базе её уже поставил планировщик. Тогда saving её не запишет.
+        static::saved(function (Client $client) {
+            if ($client->wasChanged('next_contact_at') && ! $client->wasChanged('contact_reminded_at')) {
+                static::whereKey($client->getKey())->whereNotNull('contact_reminded_at')->update(['contact_reminded_at' => null]);
+            }
+        });
     }
 
     public function getActivitylogOptions(): LogOptions

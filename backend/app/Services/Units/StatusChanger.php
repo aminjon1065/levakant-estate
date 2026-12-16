@@ -48,9 +48,10 @@ class StatusChanger
         $unit->status = $to;
         $unit->save();
 
-        activity()
-            ->performedOn($unit)
-            ->causedBy($by)
+        $log = activity()->performedOn($unit);
+        // causedBy(null) ничего не делает, и Spatie подставил бы вошедшего пользователя; системное действие — без автора.
+        $by === null ? $log->causedByAnonymous() : $log->causedBy($by);
+        $log
             ->event('status_changed')
             ->withProperties(['from' => $from->value, 'to' => $to->value, 'reason' => $reason])
             ->log("Статус: {$from->label()} → {$to->label()}");

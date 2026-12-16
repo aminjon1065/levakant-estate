@@ -49,3 +49,10 @@ it('reads the backup disks list with spaces and an s3 disk with endpoint setting
         ->and(config('filesystems.disks.s3'))->toHaveKeys(['endpoint', 'use_path_style_endpoint', 'bucket', 'key', 'secret'])
         ->and(class_exists(\League\Flysystem\AwsS3V3\AwsS3V3Adapter::class))->toBeTrue();
 });
+
+it('runs the sales tick every five minutes', function () {
+    $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'sales:tick'));
+    expect($event)->not->toBeNull()->and($event->expression)->toBe('*/5 * * * *')
+        ->and($event->withoutOverlapping)->toBeTrue()
+        ->and((string) $event->timezone)->toBe('Asia/Dushanbe');
+});

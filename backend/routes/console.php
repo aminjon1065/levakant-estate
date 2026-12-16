@@ -14,6 +14,12 @@ Schedule::command('queue:work --stop-when-empty --max-time=50')
     ->withoutOverlapping(5)
     ->timezone('Asia/Dushanbe');
 
+// Брони: снятие истёкших и напоминания менеджерам и руководителю.
+Schedule::command('sales:tick')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(5)
+    ->timezone('Asia/Dushanbe');
+
 // Резервные копии: база и планы лотов.
 Schedule::command('backup:run')->dailyAt('03:00')->timezone('Asia/Dushanbe');
 Schedule::command('backup:clean')->dailyAt('03:30')->timezone('Asia/Dushanbe');

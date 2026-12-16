@@ -43,3 +43,10 @@ it('requires a reason', function () {
         ->toThrow(InvalidArgumentException::class);
     expect($this->unit->fresh()->status)->toBe(UnitStatus::Free);
 });
+
+it('records no causer for a system change even when a user is logged in', function () {
+    $this->actingAs($this->director);
+    app(StatusChanger::class)->apply($this->unit, UnitStatus::Reserved, null, 'x');
+    $activity = Activity::where('event', 'status_changed')->latest('id')->first();
+    expect($activity->causer_id)->toBeNull();
+});
