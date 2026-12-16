@@ -331,7 +331,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     const set = (name: string, text: string) => all(name).forEach((el) => (el.textContent = text));
     const href = (name: string, url: string) => all(name).forEach((el) => ((el as HTMLAnchorElement).href = url));
     const NO_PRICE = 'по запросу';
-    const SOLD_NOTE = 'Все квартиры этой планировки на этаже проданы';
+    const SOLD_NOTE = 'Свободных квартир этой планировки на этаже нет';
     /** Сумма в сомони; null — «по запросу» без единицы измерения рядом. */
     const setMoney = (name: string, v: number | null) =>
       all(name).forEach((el) => {
@@ -835,7 +835,8 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
-  .ap__terms button {
+  /* Кнопки сроков пересоздаются скриптом (без data-astro-cid), поэтому :global */
+  .ap__terms :global(button) {
     height: 44px;
     margin: 0;
     padding: 0 2px;
@@ -847,16 +848,16 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     white-space: nowrap;
     cursor: pointer;
   }
-  .ap__terms button[aria-pressed='true'] {
+  .ap__terms :global(button[aria-pressed='true']) {
     border-color: #fff;
     background: #fff;
     color: var(--ink);
   }
-  .ap__terms button:disabled {
+  .ap__terms :global(button:disabled) {
     opacity: 0.45;
     cursor: default;
   }
-  .ap__terms button:focus-visible,
+  .ap__terms :global(button:focus-visible),
   .ap__range:focus-visible {
     outline-color: #fff;
   }
@@ -887,7 +888,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     font-size: 15px;
     font-weight: 600;
   }
-  .ap__how span {
+  .ap__how li > span {
     display: block;
     margin-top: 2px;
     font-size: 14px;

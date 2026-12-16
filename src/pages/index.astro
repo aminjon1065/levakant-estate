@@ -261,7 +261,7 @@ const description = `Квартиры от ${Math.round(minArea)} до ${Math.ro
       });
 
       // Цена в шапке — самая низкая из свободных; свободных нет — остаётся текст сборки
-      const lowest = minFreeAll(inv);
+      const lowest = minFreeAll(inv, (code) => rooms[code] !== undefined);
       const head = document.querySelector<HTMLElement>('[data-live="minAll"]');
       if (head && lowest !== null) head.textContent = `от ${fmt(lowest)}`;
 

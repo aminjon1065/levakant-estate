@@ -120,14 +120,11 @@ const description = 'Список понравившихся квартир с �
         const here = inv.live ? layoutOnFloor(inv, c.id, c.floor) : null;
         const lowest = inv.live ? layoutOnFloor({ ...inv, live: false }, c.id, c.floor).minFreePrice : null;
         const v = familyItem(inv.live, here ?? { free: null, minFreePrice: null }, lowest);
-        const plan = v.price === null ? null : installmentFor(v.price, inv.installment);
-        if (plan && v.price !== null) {
-          c.pb.textContent = `${fmt(v.price)} сомони`;
-          c.ps.textContent = `${fmt(plan.monthly)} в месяц в рассрочку`;
-        } else {
-          c.pb.textContent = `${fmt(c.price)} сомони`;
-          c.ps.textContent = `${fmt((c.price * 0.7) / 24)} в месяц в рассрочку`;
-        }
+        // Цена сервера, если она есть; иначе цена сборки. Рассрочка — по тем же условиям, что и в живой ветке.
+        const price = v.price ?? c.price;
+        const plan = installmentFor(price, inv.installment)!;
+        c.pb.textContent = `${fmt(price)} сомони`;
+        c.ps.textContent = `${fmt(plan.monthly)} в месяц в рассрочку`;
         c.p.classList.toggle('is-off', v.muted);
         if (c.av) {
           c.av.textContent = v.line ?? '';

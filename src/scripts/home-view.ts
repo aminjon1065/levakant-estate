@@ -46,12 +46,15 @@ export function installmentTexts(inst: Inventory['installment']) {
 /** Строка наличия в «Семейном выборе». */
 export const familyLine = (free: number): string => (free > 0 ? `Свободно ${free}` : 'На этаже нет свободных');
 
-/** Минимальная цена среди всех свободных квартир (все этажи); null — нет данных сервера или свободных нет. */
-export function minFreeAll(inv: Inventory): number | null {
+/**
+ * Минимальная цена среди всех свободных квартир (все этажи); null — нет данных сервера или свободных нет.
+ * Коммерческие лоты не учитываются: isApartment — коды квартир из данных сайта.
+ */
+export function minFreeAll(inv: Inventory, isApartment: (code: string) => boolean): number | null {
   if (!inv.live) return null;
-  const prices = Object.values(inv.units)
-    .filter((u) => u.status === 'free' && u.price !== null)
-    .map((u) => u.price as number);
+  const prices = Object.entries(inv.units)
+    .filter(([code, u]) => isApartment(code) && u.status === 'free' && u.price !== null)
+    .map(([, u]) => u.price as number);
   return prices.length ? Math.min(...prices) : null;
 }
 

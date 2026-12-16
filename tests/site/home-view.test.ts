@@ -48,10 +48,25 @@ test('строка наличия в семейном выборе', () => {
 import { minFreeAll, familyItem } from '../../src/scripts/home-view';
 
 test('минимум по всем свободным квартирам', () => {
-  expect(minFreeAll(live)).toBe(250000);
-  expect(minFreeAll(fallbackInventory())).toBeNull();
+  const isApt = (code: string) => code.startsWith('5-');
+  expect(minFreeAll(live, isApt)).toBe(250000);
+  expect(minFreeAll(fallbackInventory(), isApt)).toBeNull();
   const none = parseInventory({ installment: { down_min: 30, months: [6], full_pay_discount: 5 }, rates: { apartment: {} }, units: [{ code: '5-01', status: 'sold', price: 1 }] })!;
-  expect(minFreeAll(none)).toBeNull();
+  expect(minFreeAll(none, isApt)).toBeNull();
+});
+
+test('минимум «от» игнорирует свободные коммерческие лоты дешевле любой квартиры', () => {
+  const rooms: Record<string, number> = { '5-01': 1, '5-03': 2 };
+  const inv = parseInventory({
+    installment: { down_min: 30, months: [6], full_pay_discount: 5 },
+    rates: { apartment: {} },
+    units: [
+      { code: '1-01', status: 'free', price: 10000 },
+      { code: '5-01', status: 'free', price: 300000 },
+      { code: '5-03', status: 'free', price: 250000 },
+    ],
+  })!;
+  expect(minFreeAll(inv, (code) => rooms[code] !== undefined)).toBe(250000);
 });
 
 test('решение по карточке семейного выбора', () => {
