@@ -56,3 +56,9 @@ it('runs the sales tick every five minutes', function () {
         ->and($event->withoutOverlapping)->toBeTrue()
         ->and((string) $event->timezone)->toBe('Asia/Dushanbe');
 });
+
+it('prunes failed jobs after a week every night', function () {
+    $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'queue:prune-failed --hours=168'));
+    expect($event)->not->toBeNull()->and($event->expression)->toBe('0 4 * * *')
+        ->and((string) $event->timezone)->toBe('Asia/Dushanbe');
+});

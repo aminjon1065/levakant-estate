@@ -26,6 +26,8 @@ use App\Models\User;
 use App\Enums\Role;
 use App\Support\FloorName;
 use App\Support\Money;
+use App\Support\Phone;
+use Closure;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Activity;
@@ -144,7 +146,8 @@ class ActivityPresenter
             return 'Ставка: '.FloorName::of($subject->floor->key).', '.$type;
         }
         if ($subject instanceof Client) {
-            return 'Клиент '.$subject->name;
+            // У обезличенного клиента имени нет — только номер карточки.
+            return $subject->erased_at !== null ? 'Клиент №'.$subject->id : 'Клиент '.$subject->name;
         }
         if ($subject instanceof Lead) {
             return 'Заявка №'.$subject->id;
@@ -162,10 +165,28 @@ class ActivityPresenter
         return (self::typeLabels()[$class] ?? 'Объект').' (удалено)';
     }
 
-    /** @return list<string> */
-    public static function changes(Activity $activity): array
+    /**
+     * @param  (Closure(string): string)|null  $phone  как показать телефон; по умолчанию — полностью (журнал видит только руководитель)
+     * @return list<string>
+     */
+    public static function changes(Activity $activity, ?Closure $phone = null): array
     {
         $class = self::subjectClass($activity);
+
+        if ($activity->event === 'phones_changed') {
+            $phone ??= fn (string $number): string => Phone::format($number);
+            $list = fn (mixed $numbers): string => is_array($numbers) && $numbers !== []
+                ? implode(', ', array_map(fn ($number) => $phone((string) $number), $numbers))
+                : '—';
+
+            return ['Телефоны: '.$list($activity->properties['from'] ?? []).' → '.$list($activity->properties['to'] ?? [])];
+        }
+        if ($activity->event === 'note') {
+            return ['Заметка: '.($activity->properties['text'] ?? '')];
+        }
+        if ($activity->event === 'client_erased') {
+            return ['Клиент удалён по просьбе'];
+        }
 
         if ($activity->event === 'status_changed') {
             $from = UnitStatus::tryFrom((string) ($activity->properties['from'] ?? ''))?->label() ?? '—';
@@ -222,7 +243,8 @@ class ActivityPresenter
             if ($label === null || ($skipStatus && $field === 'status') || ($skipExpires && $field === 'expires_at')) {
                 continue;
             }
-            if (in_array($class, [Booking::class, Deal::class], true) && in_array($value, [null, [], false], true) && ! array_key_exists($field, $old)) {
+            // Пустые поля новой записи не показываем: «Заметки: — → —» ничего не говорит.
+            if (in_array($class, [Client::class, Lead::class, Booking::class, Deal::class], true) && in_array($value, [null, [], false], true) && ! array_key_exists($field, $old)) {
                 continue;
             }
             $from = array_key_exists($field, $old) ? self::value($class, $field, $old[$field]) : '—';

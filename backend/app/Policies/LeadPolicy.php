@@ -28,10 +28,10 @@ class LeadPolicy
         return SalesAccess::canWorkClient($user, $lead->client);
     }
 
-    /** Взять в работу заявку неназначенного клиента. */
+    /** Взять в работу заявку неназначенного клиента; у обезличенного клиента брать нечего. */
     public function take(User $user, Lead $lead): bool
     {
-        return $user->isManager() && $lead->client->manager_id === null;
+        return $user->isManager() && $lead->client->manager_id === null && $lead->client->erased_at === null;
     }
 
     public function delete(User $user, Lead $lead): bool

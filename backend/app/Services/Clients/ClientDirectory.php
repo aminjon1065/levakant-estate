@@ -40,8 +40,21 @@ class ClientDirectory
         if ($manager !== null && $manager->role !== Role::Manager) {
             throw new ActionRefused('Клиента можно назначить только менеджеру.');
         }
+        if ($manager?->isBlocked()) {
+            throw new ActionRefused('У сотрудника закрыт доступ — выберите другого менеджера.');
+        }
 
-        $client->update(['manager_id' => $manager?->id]);
+        DB::transaction(function () use ($client, $manager) {
+            // Под блокировкой: удаление по просьбе могло пройти, пока открыта карточка.
+            $locked = Client::whereKey($client->id)->lockForUpdate()->firstOrFail();
+            if ($locked->erased_at !== null) {
+                throw new ActionRefused('Данные клиента удалены.');
+            }
+
+            $locked->update(['manager_id' => $manager?->id]);
+            $client->setRawAttributes($locked->getAttributes(), true);
+            $client->unsetRelation('manager');
+        });
     }
 
     /** После гонки читаем с блокировкой: обычное чтение в REPEATABLE READ не видит чужую запись. */
