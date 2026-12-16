@@ -23,6 +23,9 @@ class ActivityPresenter
         'installment_months' => 'Сроки рассрочки, мес.',
         'full_pay_discount' => 'Скидка при полной оплате, %',
         'terrace_coef' => 'Коэффициент террасы',
+        'booking_days' => 'Срок брони по умолчанию, дней',
+        'booking_max_days' => 'Максимальный срок брони менеджера, дней',
+        'manager_discount_limit' => 'Лимит своей скидки менеджера, %',
     ];
 
     private const USER_LABELS = [

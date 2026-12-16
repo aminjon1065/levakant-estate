@@ -77,6 +77,7 @@ class InventorySnapshot
                 'months' => $project->installment_months,
                 'full_pay_discount' => $project->full_pay_discount,
             ],
+            'booking_days' => (int) $project->booking_days,
             'rates' => ['apartment' => $apartment, 'commercial' => $commercial],
             'units' => $units,
         ];

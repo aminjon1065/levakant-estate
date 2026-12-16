@@ -273,3 +273,21 @@ it('mentions custom prices in the confirmation only in percent mode', function (
         ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'rate', 'value' => 5600])->callAction('preview');
     expect($text($rate))->toContain('новая ставка 5600')->not->toContain('Включая свои цены');
 });
+
+it('saves booking and discount settings with a journal entry', function () use ($director) {
+    $director();
+    livewire(PricingSettings::class)
+        ->fillForm(['booking_days' => 10, 'booking_max_days' => 20, 'manager_discount_limit' => 3])
+        ->call('save')->assertHasNoFormErrors();
+    expect(Project::current()->only('booking_days', 'booking_max_days', 'manager_discount_limit'))
+        ->toBe(['booking_days' => 10, 'booking_max_days' => 20, 'manager_discount_limit' => 3])
+        ->and(Activity::forSubject(Project::current())->latest('id')->first()->properties['attributes'])
+        ->toHaveKey('booking_days', 10);
+});
+
+it('refuses a manager maximum shorter than the default term', function () use ($director) {
+    $director();
+    livewire(PricingSettings::class)
+        ->fillForm(['booking_days' => 10, 'booking_max_days' => 5])
+        ->call('save')->assertHasFormErrors(['booking_max_days']);
+});

@@ -79,3 +79,8 @@ it('clears the cache only after the transaction commits', function () {
     });
     expect(Cache::has($key))->toBeFalse();
 });
+
+it('publishes the booking term', function () {
+    Project::current()->update(['booking_days' => 9]);
+    $this->getJson('/api/v1/inventory')->assertOk()->assertJsonPath('booking_days', 9);
+});
