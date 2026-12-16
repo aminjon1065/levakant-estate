@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use Filament\Facades\Filament;
 
@@ -20,8 +21,9 @@ it('lets a director without 2FA reach the profile page', fn () =>
     $this->actingAs(User::factory()->create(['role' => Role::Director]))
         ->get(Filament::getPanel('admin')->getProfileUrl())->assertOk());
 
-it('lets an admin in without 2FA', fn () =>
-    $this->actingAs(User::factory()->create(['role' => Role::Admin]))->get('/admin')->assertOk());
+it('lets an admin in without 2FA and sends them to users', fn () =>
+    $this->actingAs(User::factory()->create(['role' => Role::Admin]))->get('/admin')
+        ->assertRedirect(UserResource::getUrl('index')));
 
 it('allows every role into the panel', function () {
     $panel = Filament::getPanel('admin');

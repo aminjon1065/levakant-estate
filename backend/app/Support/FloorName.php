@@ -13,4 +13,14 @@ class FloorName
             default => $key.' этаж',
         };
     }
+
+    /** Подпись строки шахматки: «Мансарда», «Нижний уровень (−1)», «9 этаж». */
+    public static function title(string $key): string
+    {
+        return match ($key) {
+            'M' => 'Мансарда',
+            'B' => 'Нижний уровень (−1)',
+            default => $key.' этаж',
+        };
+    }
 }
