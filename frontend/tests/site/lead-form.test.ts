@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { LEAD_TITLES, buildPayload, leadWaText, phoneError, submitLead } from '../../src/scripts/lead-form';
 
 const ctx = { type: 'booking', unitCode: '5-07', note: '2-комн., 5 этаж' } as const;
@@ -98,4 +99,90 @@ it('explains what is wrong with the phone', () => {
   expect(phoneError('+992', '79161234567')).toBe('Похоже на номер России или Казахстана — выберите код +7');
   expect(phoneError('+7', '9161234567')).toBe('');
   expect(phoneError('+7', '123')).toBe('Проверьте номер телефона');
+});
+
+// ——— запасной WhatsApp: текст с именем и телефоном не лежит в разметке ———
+import { initLeadForms } from '../../src/scripts/lead-form';
+import { installWaTracking } from '../../src/scripts/wa-track';
+
+function mountDialog() {
+  document.documentElement.dataset.wa = '992935785555';
+  document.body.innerHTML = `
+    <button data-lead="booking" data-unit="5-07" data-note="2-комн.">Бронь</button>
+    <dialog id="lead">
+      <button data-lead-close></button>
+      <span data-lead-title></span><p data-lead-note></p>
+      <form data-lead-form>
+        <input id="lead-name" /><select id="lead-code"><option value="+992">+992</option></select><span data-lead-code></span>
+        <input id="lead-phone" /><textarea id="lead-comment"></textarea>
+        <div data-lead-visit hidden><input id="lead-visit" /></div>
+        <input id="lead-website" />
+        <div data-lead-fail hidden><button type="button" data-lead-wa>WA</button></div>
+        <button type="submit" data-lead-submit><span data-lead-submit-text></span></button>
+      </form>
+      <div data-lead-done hidden><p data-lead-done-text></p><b data-lead-number></b><button data-lead-done-close></button></div>
+    </dialog>`;
+  const dlg = document.getElementById('lead') as HTMLDialogElement;
+  dlg.showModal = function () { (this as any).setAttribute('open', ''); };
+  return dlg;
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+async function failSubmit(dlg: HTMLDialogElement) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+  (document.querySelector('[data-lead]') as HTMLElement).click();
+  (dlg.querySelector('#lead-name') as HTMLInputElement).value = 'Фарход';
+  (dlg.querySelector('#lead-phone') as HTMLInputElement).value = '931234567';
+  (dlg.querySelector('[data-lead-form]') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  await flush();
+  await flush();
+}
+
+describe('WhatsApp fallback', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the typed name and phone out of the DOM and opens WhatsApp on click', async () => {
+    const dlg = mountDialog();
+    initLeadForms('https://crm.test');
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    await failSubmit(dlg);
+    expect((dlg.querySelector('[data-lead-fail]') as HTMLElement).hidden).toBe(false);
+    for (const el of Array.from(dlg.querySelectorAll('*'))) {
+      for (const a of Array.from(el.attributes)) {
+        expect(a.value).not.toContain('?text=');
+        expect(a.value).not.toContain('Фарход');
+        expect(a.value).not.toContain('931234567');
+      }
+    }
+    (dlg.querySelector('[data-lead-wa]') as HTMLElement).click();
+    expect(open).toHaveBeenCalledTimes(1);
+    const [href, target, features] = open.mock.calls[0];
+    expect(target).toBe('_blank');
+    expect(features).toBe('noopener');
+    const u = new URL(href);
+    expect(u.origin + u.pathname).toBe('https://wa.me/992935785555');
+    expect(u.searchParams.get('text')).toBe(
+      leadWaText({ type: 'booking', note: '2-комн.' }, { name: 'Фарход', phone: '+992 93 123 45 67', comment: '' }),
+    );
+  });
+
+  it('adds a click code when WhatsApp tracking is on', async () => {
+    const dlg = mountDialog();
+    initLeadForms('https://crm.test');
+    installWaTracking('https://crm.test');
+    const beacon = vi.fn();
+    Object.assign(navigator, { sendBeacon: beacon });
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    await failSubmit(dlg);
+    (dlg.querySelector('[data-lead-wa]') as HTMLElement).click();
+    const text = new URL(open.mock.calls[0][0]).searchParams.get('text')!;
+    expect(text).toMatch(/\nКод: [A-Z0-9]{4}$/);
+    expect(beacon).toHaveBeenCalled();
+    expect(beacon.mock.calls[0][0]).toBe('https://crm.test/api/v1/wa-clicks');
+  });
 });

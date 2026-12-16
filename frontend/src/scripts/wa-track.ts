@@ -79,8 +79,26 @@ function onClick(api: string, e: Event): void {
   if (typeof navigator.sendBeacon === 'function') navigator.sendBeacon(api + '/api/v1/wa-clicks', new Blob([json], { type: 'text/plain;charset=UTF-8' }));
 }
 
+let trackingApi: string | null = null;
+
+/** Для переходов в WhatsApp, которые страница делает сама (без ссылки в разметке): если учёт включён,
+ *  добавляет к адресу свежий код и отправляет запись о клике. Никогда не бросает; без учёта возвращает адрес как есть. */
+export function codeSalesHref(href: string, source: Element): string {
+  try {
+    if (trackingApi === null) return href;
+    const code = makeCode();
+    const coded = withCode(href, code);
+    const json = JSON.stringify(clickPayload(code, source, location.pathname, currentUtm()));
+    if (typeof navigator.sendBeacon === 'function') navigator.sendBeacon(trackingApi + '/api/v1/wa-clicks', new Blob([json], { type: 'text/plain;charset=UTF-8' }));
+    return coded;
+  } catch {
+    return href;
+  }
+}
+
 /** Фаза захвата: адрес меняется до того, как браузер откроет ссылку (в том числе при Ctrl/⌘-клике). */
 export function installWaTracking(api: string): void {
+  trackingApi = api;
   document.addEventListener(
     'click',
     (e) => {

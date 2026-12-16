@@ -4,6 +4,7 @@
 import { waLink } from '../lib/site';
 import { codeOf, formatLocal, fullPhone } from '../lib/phone';
 import { goal } from './analytics';
+import { codeSalesHref } from './wa-track';
 import { UTM_KEYS, analyticsIds, readAttribution, type Attribution } from './attribution';
 
 export type LeadType = 'callback' | 'visit' | 'booking' | 'prices' | 'commercial';
@@ -184,7 +185,7 @@ export function initLeadForms(api: string): void {
   const submitBtn = q<HTMLButtonElement>('[data-lead-submit]');
   const submitText = q<HTMLElement>('[data-lead-submit-text]');
   const fail = q<HTMLElement>('[data-lead-fail]');
-  const failWa = q<HTMLAnchorElement>('[data-lead-wa]');
+  const failWa = q<HTMLButtonElement>('[data-lead-wa]');
   const done = q<HTMLElement>('[data-lead-done]');
   const doneText = q<HTMLElement>('[data-lead-done-text]');
   const doneNumber = q<HTMLElement>('[data-lead-number]');
@@ -194,6 +195,8 @@ export function initLeadForms(api: string): void {
   let pending = false;
   let showingDone = false;
   let opener: HTMLElement | null = null;
+  // Текст для WhatsApp хранится только здесь: ни в адресе, ни в атрибутах — счётчики и вебвизор его не увидят
+  let waText: string | null = null;
 
   const errEl = (inputId: string) => dlg.querySelector<HTMLElement>(`#${inputId}-err`);
   const setError = (inputId: string, msg: string) => {
@@ -251,6 +254,7 @@ export function initLeadForms(api: string): void {
   };
   /** После сбоя главная кнопка — WhatsApp, «Отправить ещё раз» остаётся запасной. */
   const setFail = (on: boolean) => {
+    if (!on) waText = null;
     fail.hidden = !on;
     form.classList.toggle('is-failed', on);
     if (!pending) submitText.textContent = on ? 'Отправить ещё раз' : 'Отправить';
@@ -366,6 +370,7 @@ export function initLeadForms(api: string): void {
     setPending(false);
 
     if (res.ok) {
+      waText = null;
       goal(`lead_${sent.type}`, sent.unitCode ? { unit: sent.unitCode } : undefined);
       form.reset();
       syncCode();
@@ -381,9 +386,16 @@ export function initLeadForms(api: string): void {
 
     const shownPhone = `${code} ${formatLocal(code, phone!.slice(code.length))}`;
     const comment = [visitAt ? `Удобное время показа: ${visitText(visitAt)}.` : '', commentIn.value.trim()].filter(Boolean).join(' ');
-    failWa.href = waLink(leadWaText(sent, { name, phone: shownPhone, comment }));
     setFail(true);
+    waText = leadWaText(sent, { name, phone: shownPhone, comment });
     if (dlg.open) failWa.focus();
+  });
+
+  failWa.addEventListener('click', () => {
+    if (waText === null) return;
+    const href = codeSalesHref(waLink(waText), opener ?? failWa);
+    goal('wa_click');
+    window.open(href, '_blank', 'noopener');
   });
 
   syncCode();
