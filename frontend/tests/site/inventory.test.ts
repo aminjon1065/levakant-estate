@@ -1,4 +1,4 @@
-import { fallbackInventory, floorStats, layoutOnFloor, loadInventory, parseInventory, resetInventory, statusLabel, unit } from '../../src/scripts/inventory';
+import { daysText, fallbackInventory, floorStats, layoutOnFloor, loadInventory, parseInventory, resetInventory, statusLabel, unit } from '../../src/scripts/inventory';
 
 const api = (over: Record<string, any> = {}) => ({
   installment: { down_min: 30, months: [6, 12, 18, 24], full_pay_discount: 5 },
@@ -82,5 +82,36 @@ describe('loadInventory', () => {
   });
   test('calls without options share one promise', () => {
     expect(loadInventory()).toBe(loadInventory());
+  });
+});
+
+describe('booking term and commercial lots', () => {
+  const lot = (over: Record<string, any> = {}) => ({ code: 'B-01', type: 'commercial', floor: 'B', number: 'B-01', area: 120.5, status: 'free', price: null, deal_type: 'lease', ...over });
+  const withUnits = (...extra: any[]) => parseInventory(api({ units: [...api().units, ...extra] }))!;
+
+  test('reads the booking term and falls back to 7', () => {
+    expect(parseInventory(api({ booking_days: 10 }))!.bookingDays).toBe(10);
+    expect(parseInventory(api())!.bookingDays).toBe(7);
+    expect(parseInventory(api({ booking_days: 'x' }))!.bookingDays).toBe(7);
+    for (const bad of [0, 91, 2.5, null]) expect(parseInventory(api({ booking_days: bad }))!.bookingDays).toBe(7);
+    expect(parseInventory(api({ booking_days: 90 }))!.bookingDays).toBe(90);
+    expect(fallbackInventory().bookingDays).toBe(7);
+  });
+  test('collects commercial lots', () => {
+    const inv = withUnits(lot());
+    expect(inv.lots).toEqual([{ code: 'B-01', floor: 'B', number: 'B-01', area: 120.5, dealType: 'lease', price: null, status: 'free' }]);
+    expect(fallbackInventory().lots).toEqual([]);
+  });
+  test('skips bad lots and normalises odd fields', () => {
+    const inv = withUnits(lot({ code: 1 }), lot({ code: 'B-02', floor: 3 }), lot({ code: 'B-03', number: null }), lot({ code: 'B-04', area: 'x' }),
+      lot({ code: 'B-05', deal_type: 'weird', status: 'odd', price: 'x' }), lot({ code: 'B-06', deal_type: 'sale_or_lease', price: 900000 }));
+    expect(inv.lots.map((l) => l.code)).toEqual(['B-05', 'B-06']);
+    expect(inv.lots[0]).toMatchObject({ dealType: null, status: 'unknown', price: null });
+    expect(inv.lots[1]).toMatchObject({ dealType: 'sale_or_lease', price: 900000 });
+  });
+  test('words days in Russian', () => {
+    expect([1, 3, 7, 14, 21].map(daysText)).toEqual(['1 день', '3 дня', '7 дней', '14 дней', '21 день']);
+    expect([2, 4, 5, 11, 12, 13, 20, 22, 101, 111, 112, 114, 121].map(daysText)).toEqual(
+      ['2 дня', '4 дня', '5 дней', '11 дней', '12 дней', '13 дней', '20 дней', '22 дня', '101 день', '111 дней', '112 дней', '114 дней', '121 день']);
   });
 });

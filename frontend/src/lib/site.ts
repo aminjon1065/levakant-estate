@@ -25,5 +25,8 @@ export const INSTALLMENT = {
   fullPayDiscount: 5, // скидка при оплате сразу, %
 };
 
+/** Срок брони по умолчанию, дней (живое значение приходит из API наличия). */
+export const BOOKING_DAYS = 7;
+
 export const waLink = (text: string) =>
   `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;

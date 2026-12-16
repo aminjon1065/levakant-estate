@@ -1,11 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Header from '../../components/Header.astro';
-import { SITE, INSTALLMENT, waLink } from '../../lib/site';
+import { SITE, INSTALLMENT, BOOKING_DAYS, waLink } from '../../lib/site';
 import { layouts, zones, PLANS, floorsOf, sideText, price, monthly, type Layout } from '../../lib/data';
 import { fmt } from '../../lib/format';
 import { unitCode } from '../../lib/units';
-import { INVENTORY_NOTE } from '../../scripts/inventory';
+import { INVENTORY_NOTE, daysText } from '../../scripts/inventory';
 import { monthsGen } from '../../scripts/etazh-view';
 import TOUR from '../../data/tour.json';
 
@@ -167,7 +167,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
             <ol>
               <li>
                 <b>Бронь</b>
-                <span>Квартира закрепляется за вами на 7 дней — без предоплаты.</span>
+                <span>Квартира закрепляется за вами на <span data-booking-days>{daysText(BOOKING_DAYS)}</span> — без предоплаты.</span>
               </li>
               <li>
                 <b>Договор</b>
@@ -224,7 +224,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
           <a class="btn btn--line" href="https://wa.me/" rel="noopener" data-out="share">Отправить семье</a>
           <a class="btn btn--line ap__tel" href={tel}>{SITE.phone}</a>
         </div>
-        <p class="ap__note">Бронь на 7 дней без предоплаты. Свободные квартиры и итоговую цену подтверждает отдел продаж.</p>
+        <p class="ap__note">Бронь на <span data-booking-days>{daysText(BOOKING_DAYS)}</span> без предоплаты. Свободные квартиры и итоговую цену подтверждает отдел продаж.</p>
 
         {
           tour.length > 0 ? (
@@ -322,7 +322,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
 
 <script>
   import { BASE, page, param, fmt, wa, favs, toggleFav } from '../../scripts/common';
-  import { fallbackInventory, loadInventory, layoutOnFloor, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
+  import { fallbackInventory, loadInventory, layoutOnFloor, daysText, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
   import { clampDown, countFree, downSlider, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm } from '../../scripts/etazh-view';
 
   const root = document.querySelector<HTMLElement>('[data-apt]');
@@ -499,6 +499,9 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     loadInventory().then((inv) => {
       state.inv = inv;
       state.settled = true;
+      document.querySelectorAll<HTMLElement>('[data-booking-days]').forEach((el) => {
+        el.textContent = daysText(inv.bookingDays);
+      });
       applyInstallment();
       paint();
     });
