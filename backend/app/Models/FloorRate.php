@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Inventory\InventorySnapshot;
 use App\Enums\UnitType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,8 @@ class FloorRate extends Model
 
     protected static function booted(): void
     {
+        static::saved(fn (FloorRate $rate) => InventorySnapshot::forget($rate->floor->project));
+        static::deleted(fn (FloorRate $rate) => InventorySnapshot::forget($rate->floor->project));
         static::saved(function (FloorRate $rate) {
             if ($rate->wasChanged('rate_per_m2')) {
                 app(Repricer::class)->forFloor($rate->floor, $rate->unit_type);

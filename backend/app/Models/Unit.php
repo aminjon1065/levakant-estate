@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Inventory\InventorySnapshot;
 use App\Enums\DealType;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
@@ -42,6 +43,8 @@ class Unit extends Model
 
     protected static function booted(): void
     {
+        static::saved(fn (Unit $unit) => InventorySnapshot::forget($unit->project));
+        static::deleted(fn (Unit $unit) => InventorySnapshot::forget($unit->project));
         static::saving(function (Unit $unit) {
             $unit->price = app(PriceCalculator::class)->price($unit);
         });

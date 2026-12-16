@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Один разрешённый источник библиотека CORS отдаёт всем без проверки,
+        // поэтому источники сайта задаются точными шаблонами.
+        config([
+            'cors.allowed_origins' => [],
+            'cors.allowed_origins_patterns' => array_map(
+                fn (string $origin) => '#^'.preg_quote(rtrim($origin, '/'), '#').'$#',
+                config('crm.site_origins'),
+            ),
+        ]);
+
+        RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
     }
 }

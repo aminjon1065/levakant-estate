@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Inventory\InventorySnapshot;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,8 @@ class Project extends Model
 
     protected static function booted(): void
     {
+        static::saved(fn (Project $project) => InventorySnapshot::forget($project));
+        static::deleted(fn (Project $project) => InventorySnapshot::forget($project));
         static::saved(function (Project $project) {
             if ($project->wasChanged('terrace_coef')) {
                 app(Repricer::class)->forProject($project);
