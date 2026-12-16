@@ -5,6 +5,8 @@ import BottomBar from '../../components/BottomBar.astro';
 import { INSTALLMENT } from '../../lib/site';
 import { zones, layoutById, FLOORS, COMMERCE_FLOORS, PLANS, price, monthly, type PlanKey } from '../../lib/data';
 import { fmt, area } from '../../lib/format';
+import { INVENTORY_NOTE } from '../../scripts/inventory';
+import { monthsLabel } from '../../scripts/etazh-view';
 
 const START = '5';
 const planKeys: PlanKey[] = ['typ', 'f9', 'ph'];
@@ -12,7 +14,7 @@ const plans = planKeys.map((key) => {
   const zs = zones[key].map((z, i) => {
     const l = layoutById(z.id);
     const p = price(l.total, key);
-    return { z, i, id: z.id, r: l.r, kind: `${l.r}-комнатная`, area: area(l.total), side: l.side, price: fmt(p), month: fmt(monthly(p)), first: fmt((p * INSTALLMENT.downMin) / 100) };
+    return { z, i, id: z.id, r: l.r, total: l.total, kind: `${l.r}-комнатная`, area: area(l.total), side: l.side, price: fmt(p), month: fmt(monthly(p)), first: fmt((p * INSTALLMENT.downMin) / 100) };
   });
   const types = [...new Set(zs.map((x) => x.r))].sort((a, b) => a - b);
   let def = zs.findIndex((x) => x.id === 'b8029');
@@ -25,6 +27,7 @@ const startFloor = FLOORS.find((f) => f.key === START)!;
 const startPlan = plans.find((p) => p.key === startFloor.plan)!;
 const sel = startPlan.zs[startPlan.def];
 const maxMonths = Math.max(...INSTALLMENT.months);
+const monthsText = monthsLabel(maxMonths);
 
 const title = 'Выбор квартиры на плане этажа — Retan Plaza';
 const description = 'Планы этажей со всеми квартирами: площадь, цена, первый взнос и платёж в рассрочку для каждой квартиры.';
@@ -44,14 +47,17 @@ const description = 'Планы этажей со всеми квартирам�
           <div class="pk__chips" role="group" aria-label="Тип квартиры" data-chips={p.key} hidden={p.key !== startPlan.key}>
             <button class="chip" type="button" data-filter="0" aria-pressed="true">
               <span>Все</span>
-              <span class="num">{p.zs.length}</span>
+              <span class="num" data-n={p.zs.length}>{p.zs.length}</span>
             </button>
             {p.types.map((t) => (
               <button class="chip" type="button" data-filter={t} aria-pressed="false">
                 <span>{t}-комн.</span>
-                <span class="num">{p.zs.filter((x) => x.r === t).length}</span>
+                <span class="num" data-n={p.zs.filter((x) => x.r === t).length}>{p.zs.filter((x) => x.r === t).length}</span>
               </button>
             ))}
+            <button class="chip" type="button" data-free-only aria-pressed="false" hidden>
+              <span>Только свободные</span>
+            </button>
           </div>
         ))
       }
@@ -127,6 +133,8 @@ const description = 'Планы этажей со всеми квартирам�
                   data-price={x.price}
                   data-month={x.month}
                   data-first={x.first}
+                  data-total={x.total}
+                  data-label={`${x.kind}, ${x.area} м²`}
                   aria-label={`${x.kind}, ${x.area} м², ${x.price} сомони`}
                   aria-pressed={p.key === startPlan.key && x.i === p.def ? 'true' : 'false'}
                   style={`left:${x.z.x}%;top:${x.z.y}%;width:${x.z.w}%;height:${x.z.h}%;clip-path:polygon(${x.z.poly})`}
@@ -140,6 +148,7 @@ const description = 'Планы этажей со всеми квартирам�
             </div>
           ))
         }
+        <p class="pk__plan-n" data-out="note">{INVENTORY_NOTE}</p>
         <div class="pk__plan-f">
           <span class="eyebrow">↓ Улица Н. Абдуллоева</span>
           <span class="pk__scale" aria-hidden="true"><i></i>10 м</span>
@@ -151,15 +160,16 @@ const description = 'Планы этажей со всеми квартирам�
         <div class="display pk__sel-a"><span data-out="area">{sel.area}</span><small>м²</small></div>
         <div class="pk__sel-m" data-out="meta">{startFloor.title} · {sel.side}</div>
         <dl class="pk__dl">
-          <div><dt>Цена</dt><dd><span data-out="price">{sel.price}</span> сомони</dd></div>
-          <div><dt>За м²</dt><dd><span data-out="pxm">{fmt(startPlan.info.pxm)}</span> сомони</dd></div>
+          <div data-status-row hidden><dt>Статус</dt><dd data-out="status"></dd></div>
+          <div><dt>Цена</dt><dd><span data-out="price">{sel.price}</span><span data-cur> сомони</span></dd></div>
+          <div><dt>За м²</dt><dd><span data-out="pxm">{fmt(startPlan.info.pxm)}</span><span data-cur> сомони</span></dd></div>
           <div>
             <dt>Первый взнос</dt>
-            <dd><span data-out="first">{sel.first}</span> сомони<small>{INSTALLMENT.downMin}% от цены</small></dd>
+            <dd><span data-out="first">{sel.first}</span><span data-cur> сомони</span><small data-out="down">{INSTALLMENT.downMin}% от цены</small></dd>
           </div>
           <div>
             <dt>Рассрочка 0%</dt>
-            <dd><span data-out="month">{sel.month}</span> сомони в месяц<small>{maxMonths} месяца, без переплаты</small></dd>
+            <dd><span data-out="month">{sel.month}</span><span data-cur> сомони в месяц</span><small data-out="months">{monthsText}, без переплаты</small></dd>
           </div>
         </dl>
         <div class="pk__sel-b">
@@ -184,8 +194,8 @@ const description = 'Планы этажей со всеми квартирам�
             <article class:list={['fc', { 'is-on': p.key === startPlan.key && x.i === p.def }]} data-i={x.i} data-r={x.r}>
               <div class="eyebrow fc__k">{x.kind}</div>
               <div class="display fc__a">{x.area}<small>м²</small></div>
-              <div class="fc__m">{x.side}</div>
-              <div class="fc__p"><span>{x.price} сомони</span><span>{x.month} в месяц</span></div>
+              <div class="fc__m" data-side={x.side}>{x.side}</div>
+              <div class="fc__p"><span data-fc-price>{x.price} сомони</span><span data-fc-month>{x.month} в месяц</span></div>
               <a class="btn fc__go" href={`/kvartira/${x.id}/`} data-id={x.id}>
                 <span>Открыть квартиру</span>
                 <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
@@ -202,10 +212,12 @@ const description = 'Планы этажей со всеми квартирам�
 
 <script>
   import { page, param, fmt, favs, toggleFav } from '../../scripts/common';
+  import { fallbackInventory, loadInventory, statusLabel, type Inventory } from '../../scripts/inventory';
+  import { countFree, installmentFor, monthsLabel, unitView, zoneClass } from '../../scripts/etazh-view';
+  import { unitCode } from '../../lib/units';
 
   const root = document.querySelector<HTMLElement>('[data-picker]');
   if (root) {
-    const PXM: Record<string, number> = { typ: 5500, f9: 5800, ph: 6200 };
     const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const $$ = <T extends HTMLElement>(s: string, el: ParentNode = root) => Array.from(el.querySelectorAll<T>(s));
     const out = (name: string) => $<HTMLElement>(`[data-out="${name}"]`);
@@ -216,7 +228,25 @@ const description = 'Планы этажей со всеми квартирам�
     const chipEls = $$('[data-chips]');
     const favBtn = $<HTMLButtonElement>('[data-fav]');
 
-    const state = { floor: root.dataset.start || '5', plan: 'typ', title: '', sel: {} as Record<string, number>, filter: {} as Record<string, string> };
+    // Первая отрисовка — по данным сборки (как раньше); живые данные перерисуют страницу, когда придут
+    const state = {
+      floor: root.dataset.start || '5',
+      plan: 'typ',
+      title: '',
+      sel: {} as Record<string, number>,
+      filter: {} as Record<string, string>,
+      inv: fallbackInventory() as Inventory,
+      freeOnly: false,
+    };
+    const STATUS_CLASSES = ['is-reserved', 'is-sold', 'is-unavailable'];
+    const NO_PRICE = 'по запросу';
+    /** Показать значение; null — «по запросу» (или «—») без единицы измерения. */
+    const setValue = (name: string, text: string | null, dash = false) => {
+      const el = out(name);
+      el.textContent = text ?? (dash ? '—' : NO_PRICE);
+      const cur = el.parentElement?.querySelector<HTMLElement>('[data-cur]');
+      if (cur) cur.hidden = text === null;
+    };
 
     // Квартира, выбранная на каждом плане по умолчанию, задана в разметке
     planEls.forEach((p) => {
@@ -238,19 +268,35 @@ const description = 'Планы этажей со всеми квартирам�
       chipEls.forEach((c) => (c.hidden = c.dataset.chips !== state.plan));
       floorBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.floor === state.floor)));
 
+      const inv = state.inv;
+      const infos = zonesAll.map((z, i) => unitView(inv, unitCode(state.floor, i), state.floor, Number(z.dataset.total)));
+      const matches = zonesAll.map((z, i) => (filter === '0' || z.dataset.r === filter) && !(state.freeOnly && inv.live && infos[i].status !== 'free'));
+
       zonesAll.forEach((z, i) => {
-        const match = filter === '0' || z.dataset.r === filter;
         z.setAttribute('aria-pressed', String(i === idx));
-        z.classList.toggle('is-off', !match && i !== idx);
+        z.classList.toggle('is-off', !matches[i] && i !== idx);
+        STATUS_CLASSES.forEach((c) => z.classList.toggle(c, c === zoneClass(infos[i].status)));
+        const label = statusLabel(infos[i].status);
+        const p = infos[i].price;
+        z.setAttribute('aria-label', `${z.dataset.label}, ${p === null ? NO_PRICE : `${fmt(p)} сомони`}${label ? `, ${label}` : ''}`);
       });
       $$('.zlabel', plan).forEach((l, i) => {
-        const match = filter === '0' || zonesAll[i].dataset.r === filter;
         l.classList.toggle('is-on', i === idx);
-        l.classList.toggle('is-off', !match && i !== idx);
+        l.classList.toggle('is-off', !matches[i] && i !== idx);
+        STATUS_CLASSES.forEach((c) => l.classList.toggle(c, c === zoneClass(infos[i].status)));
       });
-      $$<HTMLButtonElement>('[data-filter]', chipEls.find((c) => c.dataset.chips === state.plan)!).forEach((b) =>
-        b.setAttribute('aria-pressed', String(b.dataset.filter === filter)),
-      );
+      const chips = chipEls.find((c) => c.dataset.chips === state.plan)!;
+      $$<HTMLButtonElement>('[data-filter]', chips).forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+        const n = b.querySelector<HTMLElement>('[data-n]');
+        if (!n) return;
+        const codes = zonesAll.flatMap((z, i) => (b.dataset.filter === '0' || z.dataset.r === b.dataset.filter ? [unitCode(state.floor, i)] : []));
+        n.textContent = inv.live ? String(countFree(inv, codes)) : n.dataset.n || '';
+      });
+      const freeBtn = chips.querySelector<HTMLButtonElement>('[data-free-only]')!;
+      freeBtn.hidden = !inv.live;
+      freeBtn.setAttribute('aria-pressed', String(state.freeOnly && inv.live));
+      out('note').hidden = inv.live;
 
       const cur = zonesAll[idx].dataset;
       out('floor').textContent = state.title;
@@ -258,10 +304,23 @@ const description = 'Планы этажей со всеми квартирам�
       out('kind').textContent = cur.kind || '';
       out('area').textContent = cur.area || '';
       out('meta').textContent = `${state.title} · ${cur.side}`;
-      out('price').textContent = cur.price || '';
-      out('pxm').textContent = fmt(PXM[state.plan]);
-      out('month').textContent = cur.month || '';
-      out('first').textContent = cur.first || '';
+      const info = infos[idx];
+      const rate = inv.rates[state.floor];
+      const inst = installmentFor(info.price, inv.installment);
+      const label = statusLabel(info.status);
+      const muted = info.status === 'sold' || info.status === 'unavailable';
+      setValue('price', info.price === null ? null : fmt(info.price));
+      setValue('pxm', rate == null ? null : fmt(rate));
+      setValue('first', inst ? fmt(inst.first) : null, true);
+      setValue('month', inst ? fmt(inst.monthly) : null, true);
+      const maxMonths = Math.max(...inv.installment.months);
+      out('down').textContent = `${inv.installment.downMin}% от цены`;
+      out('down').hidden = !inst;
+      out('months').textContent = `${monthsLabel(maxMonths)}, без переплаты`;
+      out('months').hidden = !inst;
+      out('status').textContent = label;
+      out('status').parentElement!.hidden = !label;
+      [out('price'), out('first'), out('month')].forEach((el) => el.closest('div')!.classList.toggle('is-muted', muted));
       (out('link') as HTMLAnchorElement).href = page(`kvartira/${cur.id}/`, `#f=${state.floor}`);
 
       const key = `${cur.id}@${state.floor}`;
@@ -274,9 +333,16 @@ const description = 'Планы этажей со всеми квартирам�
       // Карточки для телефона
       const cards = cardsEl();
       $$('.fc', cards).forEach((c, i) => {
-        const match = filter === '0' || c.dataset.r === filter;
         c.classList.toggle('is-on', i === idx);
-        c.hidden = !match && i !== idx;
+        c.hidden = !matches[i] && i !== idx;
+        STATUS_CLASSES.forEach((k) => c.classList.toggle(k, k === zoneClass(infos[i].status)));
+        const ci = infos[i];
+        const cInst = installmentFor(ci.price, inv.installment);
+        c.querySelector('[data-fc-price]')!.textContent = ci.price === null ? NO_PRICE : `${fmt(ci.price)} сомони`;
+        c.querySelector('[data-fc-month]')!.textContent = cInst ? `${fmt(cInst.monthly)} в месяц` : '';
+        const side = c.querySelector<HTMLElement>('[data-side]')!;
+        const cLabel = statusLabel(ci.status);
+        side.textContent = cLabel ? `${side.dataset.side} · ${cLabel}` : side.dataset.side || '';
         const a = c.querySelector<HTMLAnchorElement>('a[data-id]');
         if (a) a.href = page(`kvartira/${a.dataset.id}/`, `#f=${state.floor}`);
       });
@@ -319,6 +385,13 @@ const description = 'Планы этажей со всеми квартирам�
         }),
       );
     });
+
+    $$<HTMLButtonElement>('[data-free-only]').forEach((b) =>
+      b.addEventListener('click', () => {
+        state.freeOnly = !state.freeOnly;
+        paint(true);
+      }),
+    );
 
     // Телефон: карточку можно выбрать касанием или пролистыванием
     cardEls.forEach((c) => {
@@ -372,6 +445,13 @@ const description = 'Планы этажей со всеми квартирам�
       if (i >= 0) state.sel[firstPlan] = i;
     }
     setFloor(first, 'instant');
+
+    // Живые данные приходят позже и перерисовывают страницу на месте
+    loadInventory().then((inv) => {
+      if (!inv.live) return;
+      state.inv = inv;
+      paint(false);
+    });
   }
 </script>
 
@@ -589,6 +669,13 @@ const description = 'Планы этажей со всеми квартирам�
   .zone.is-off {
     background: rgba(236, 237, 234, 0.78);
   }
+  .zone.is-sold,
+  .zone.is-unavailable {
+    background: rgba(236, 237, 234, 0.6);
+  }
+  .zone.is-reserved {
+    background: repeating-linear-gradient(135deg, rgba(192, 122, 62, 0.34) 0 4px, transparent 4px 10px);
+  }
   .zone[aria-pressed='true'] {
     background: rgba(192, 122, 62, 0.45);
   }
@@ -610,6 +697,26 @@ const description = 'Планы этажей со всеми квартирам�
   }
   .zlabel.is-off {
     opacity: 0.35;
+  }
+  .zlabel.is-sold:not(.is-on),
+  .zlabel.is-unavailable:not(.is-on) {
+    opacity: 0.35;
+  }
+  .zlabel.is-reserved:not(.is-on) {
+    border-style: dashed;
+  }
+  .pk__plan-n {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .pk__dl > div.is-muted dd {
+    opacity: 0.5;
+  }
+  .fc.is-sold,
+  .fc.is-unavailable {
+    opacity: 0.6;
   }
   .pk__plan-f {
     display: flex;

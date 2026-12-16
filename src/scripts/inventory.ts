@@ -163,7 +163,7 @@ async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs: number
 }
 
 async function load(opts: LoadOptions): Promise<Inventory> {
-  const api = (opts.api ?? ((import.meta as any).env?.PUBLIC_CRM_API as string | undefined) ?? '').trim();
+  const api = (opts.api ?? import.meta.env.PUBLIC_CRM_API ?? '').trim();
   if (!api) return fallbackInventory();
   const now = opts.now ?? Date.now;
   const storage = opts.storage ?? defaultStorage();
