@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BookingStatus;
 use App\Enums\DepositMethod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -71,5 +72,13 @@ class Booking extends Model
     public function needsDecision(): bool
     {
         return $this->isActive() && $this->deposit_amount !== null && $this->expires_at->lte(now());
+    }
+
+    /** То же, что needsDecision(), одним запросом. */
+    public function scopeWhereNeedsDecision(Builder $query): Builder
+    {
+        return $query->where('status', BookingStatus::Active)
+            ->whereNotNull('deposit_amount')
+            ->where('expires_at', '<=', now());
     }
 }

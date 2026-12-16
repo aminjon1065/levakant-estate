@@ -7,6 +7,7 @@ use App\Enums\DealStatus;
 use App\Enums\DiscountType;
 use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -98,5 +99,14 @@ class Deal extends Model
             && $this->status === DealStatus::Active
             && $this->lease_to !== null
             && $this->lease_to->lt(today());
+    }
+
+    /** То же, что leaseEnded(), одним запросом. */
+    public function scopeWhereLeaseEnded(Builder $query): Builder
+    {
+        return $query->where('kind', DealKind::Lease)
+            ->where('status', DealStatus::Active)
+            ->whereNotNull('lease_to')
+            ->where('lease_to', '<', today());
     }
 }
