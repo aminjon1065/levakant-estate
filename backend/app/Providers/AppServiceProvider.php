@@ -33,5 +33,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+        RateLimiter::for('leads', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+        RateLimiter::for('wa-clicks', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
     }
 }
