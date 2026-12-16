@@ -2,10 +2,15 @@
 
 namespace App\Filament\Resources\Activities;
 
+use App\Enums\LeadStatus;
+use App\Enums\LeadType;
+use App\Enums\LostReason;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
 use App\Filament\Resources\Units\Schemas\UnitHistory;
+use App\Models\Client;
 use App\Models\FloorRate;
+use App\Models\Lead;
 use App\Models\Project;
 use App\Models\Unit;
 use App\Models\User;
@@ -34,6 +39,21 @@ class ActivityPresenter
         'role' => 'Роль',
     ];
 
+    private const CLIENT_LABELS = [
+        'name' => 'Имя',
+        'notes' => 'Заметки',
+        'manager_id' => 'Менеджер',
+        'next_contact_at' => 'Следующий контакт',
+    ];
+
+    private const LEAD_LABELS = [
+        'type' => 'Тип заявки',
+        'status' => 'Статус',
+        'lost_reason' => 'Причина отказа',
+        'lost_note' => 'Пояснение к отказу',
+        'showing_at' => 'Показ',
+    ];
+
     /** @return array<class-string, string> */
     public static function typeLabels(): array
     {
@@ -42,6 +62,8 @@ class ActivityPresenter
             FloorRate::class => 'Ставка',
             Project::class => 'Условия рассрочки',
             User::class => 'Пользователь',
+            Client::class => 'Клиент',
+            Lead::class => 'Заявка',
         ];
     }
 
@@ -68,6 +90,12 @@ class ActivityPresenter
             $type = $subject->unit_type === UnitType::Commercial ? 'коммерция' : 'квартиры';
 
             return 'Ставка: '.FloorName::of($subject->floor->key).', '.$type;
+        }
+        if ($subject instanceof Client) {
+            return 'Клиент '.$subject->name;
+        }
+        if ($subject instanceof Lead) {
+            return 'Заявка №'.$subject->id;
         }
         if ($subject instanceof Project) {
             return 'Условия рассрочки';
@@ -105,6 +133,8 @@ class ActivityPresenter
                 FloorRate::class => $field === 'rate_per_m2' ? 'Ставка, сом./м²' : null,
                 Project::class => self::PROJECT_LABELS[$field] ?? null,
                 User::class => self::USER_LABELS[$field] ?? null,
+                Client::class => self::CLIENT_LABELS[$field] ?? null,
+                Lead::class => self::LEAD_LABELS[$field] ?? null,
                 default => null,
             };
             if ($label === null || ($skipStatus && $field === 'status')) {
@@ -131,8 +161,22 @@ class ActivityPresenter
             FloorRate::class => Money::format($value === null ? null : (int) $value),
             Project::class => self::projectValue($field, $value),
             User::class => $field === 'role' ? (Role::tryFrom((string) $value)?->label() ?? '—') : (string) ($value ?? '—'),
-            default => (string) ($value ?? '—'),
+            Client::class => $field === 'manager_id'
+                ? ($value === null ? '—' : (User::find($value)?->name ?? '—'))
+                : self::plain($value),
+            Lead::class => match ($field) {
+                'type' => LeadType::tryFrom((string) $value)?->label() ?? '—',
+                'status' => LeadStatus::tryFrom((string) $value)?->label() ?? '—',
+                'lost_reason' => LostReason::tryFrom((string) $value)?->label() ?? '—',
+                default => self::plain($value),
+            },
+            default => self::plain($value),
         };
+    }
+
+    private static function plain(mixed $value): string
+    {
+        return $value === null || $value === '' ? '—' : (string) $value;
     }
 
     private static function projectValue(string $field, mixed $value): string
