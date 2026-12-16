@@ -6,6 +6,7 @@ use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Enums\Role;
 use App\Exceptions\ActionRefused;
+use App\Models\Client;
 use App\Models\Lead;
 use App\Models\User;
 use App\Support\SalesAccess;
@@ -17,45 +18,38 @@ class LeadFunnel
 
     public function take(Lead $lead, User $manager): void
     {
-        $client = $lead->client;
-
         if ($manager->role !== Role::Manager) {
             throw new ActionRefused('Брать заявки в работу могут только менеджеры.');
         }
-        if ($client->erased_at !== null) {
-            throw new ActionRefused('Данные клиента удалены.');
-        }
-        if ($client->manager_id !== null && $client->manager_id !== $manager->id) {
-            throw new ActionRefused('Заявку уже ведёт '.($client->manager?->name ?? 'другой менеджер').'.');
-        }
 
-        DB::transaction(function () use ($lead, $client, $manager) {
-            $client->update(['manager_id' => $manager->id]);
-            if ($lead->status === LeadStatus::New) {
-                $lead->update(['status' => LeadStatus::InProgress]);
+        DB::transaction(function () use ($lead, $manager) {
+            $client = Client::whereKey($lead->client_id)->lockForUpdate()->firstOrFail();
+            $fresh = Lead::whereKey($lead->id)->lockForUpdate()->firstOrFail();
+
+            if ($client->erased_at !== null) {
+                throw new ActionRefused('Данные клиента удалены.');
             }
+            if ($client->manager_id !== null && $client->manager_id !== $manager->id) {
+                throw new ActionRefused('Заявку уже ведёт '.($client->manager?->name ?? 'другой менеджер').'.');
+            }
+
+            $client->update(['manager_id' => $manager->id]);
+            if ($fresh->status === LeadStatus::New) {
+                $fresh->update(['status' => LeadStatus::InProgress]);
+            }
+            $lead->setRawAttributes($fresh->getAttributes(), true);
+            $lead->unsetRelation('client');
         });
     }
 
     public function move(Lead $lead, LeadStatus $to, User $by, array $details = []): void
     {
-        if (! SalesAccess::canWorkClient($by, $lead->client)) {
-            throw new ActionRefused('Эта заявка вам недоступна.');
-        }
         if (! in_array($to, self::MANUAL, true)) {
             throw new ActionRefused('Этот статус выставляется автоматически.');
         }
-        if ($lead->status === LeadStatus::Deal) {
-            throw new ActionRefused('Заявка по сделке закрыта.');
-        }
-        if ($lead->status === LeadStatus::Booked && $to !== LeadStatus::Lost) {
-            throw new ActionRefused('Заявку с бронью можно только отклонить.');
-        }
-
         $changes = ['status' => $to];
         if ($to === LeadStatus::Showing) {
-            $at = $details['showing_at'] ?? throw new ActionRefused('Укажите дату и время показа.');
-            $changes['showing_at'] = $at;
+            $changes['showing_at'] = $details['showing_at'] ?? throw new ActionRefused('Укажите дату и время показа.');
         }
         if ($to === LeadStatus::Lost) {
             $reason = $details['lost_reason'] ?? throw new ActionRefused('Укажите причину отказа.');
@@ -68,11 +62,26 @@ class LeadFunnel
             $changes['lost_note'] = $note === '' ? null : $note;
         }
 
-        DB::transaction(function () use ($lead, $to, $changes) {
-            $lead->update($changes);
-            if ($to === LeadStatus::Showing) {
-                $lead->client->update(['next_contact_at' => $changes['showing_at']]);
+        DB::transaction(function () use ($lead, $to, $by, $changes) {
+            $client = Client::whereKey($lead->client_id)->lockForUpdate()->firstOrFail();
+            $fresh = Lead::whereKey($lead->id)->lockForUpdate()->firstOrFail();
+
+            if (! SalesAccess::canWorkClient($by, $client)) {
+                throw new ActionRefused('Эта заявка вам недоступна.');
             }
+            if ($fresh->status === LeadStatus::Deal) {
+                throw new ActionRefused('Заявка по сделке закрыта.');
+            }
+            if ($fresh->status === LeadStatus::Booked && $to !== LeadStatus::Lost) {
+                throw new ActionRefused('Заявку с бронью можно только отклонить.');
+            }
+
+            $fresh->update($changes);
+            if ($to === LeadStatus::Showing) {
+                $client->update(['next_contact_at' => $changes['showing_at']]);
+            }
+            $lead->setRawAttributes($fresh->getAttributes(), true);
+            $lead->unsetRelation('client');
         });
     }
 }

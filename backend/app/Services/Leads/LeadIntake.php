@@ -8,6 +8,7 @@ use App\Enums\LeadType;
 use App\Enums\Role;
 use App\Events\LeadReceived;
 use App\Exceptions\ActionRefused;
+use App\Models\Client;
 use App\Models\Lead;
 use App\Models\Unit;
 use App\Models\User;
@@ -75,6 +76,7 @@ class LeadIntake
         return DB::transaction(function () use ($data, $by, $source, $phone, $name, $unit, $click) {
             $client = $this->clients->findOrCreate($phone, $name, $source);
 
+            $client = Client::whereKey($client->id)->lockForUpdate()->first();
             if ($client->manager_id === null) {
                 $managerId = $by->role === Role::Manager ? $by->id : ($data['manager_id'] ?? null);
                 if ($managerId !== null) {
@@ -82,8 +84,7 @@ class LeadIntake
                 }
             }
 
-            $fromClick = $click ? ['page' => $click->page, 'unit_code' => $click->unit_code, 'layout' => $click->layout]
-                + $click->only(self::UTM) : [];
+            $fromClick = $click ? ['page' => $click->page] + $click->only(self::UTM) : [];
 
             return Lead::create([
                 'client_id' => $client->id,
@@ -94,8 +95,8 @@ class LeadIntake
                 'phone' => $phone,
                 'comment' => $data['comment'] ?? null,
                 'unit_id' => $unit?->id,
-                'unit_code' => $unit?->code,
-                'layout' => $unit?->layout_id,
+                'unit_code' => $unit?->code ?? $click?->unit_code,
+                'layout' => $unit?->layout_id ?? $click?->layout,
                 'wa_click_id' => $click?->id,
                 'created_by' => $by->id,
             ] + array_filter($fromClick, fn ($v) => $v !== null));

@@ -68,3 +68,19 @@ it('denies erased clients to everyone', function () {
     expect(\App\Support\SalesAccess::canWorkClient($m, $client))->toBeFalse()
         ->and(\App\Support\SalesAccess::canWorkClient(director(), $client))->toBeFalse();
 });
+
+it('shows showing dates in Dushanbe time in the journal', function () {
+    $m = manager();
+    $lead = Lead::factory()->for(clientWith(manager: $m))->create(['status' => LeadStatus::InProgress]);
+    app(LeadFunnel::class)->move($lead, LeadStatus::Showing, $m, ['showing_at' => \Illuminate\Support\Carbon::parse('2026-12-20 15:00', 'Asia/Dushanbe')]);
+    $lines = \App\Filament\Resources\Activities\ActivityPresenter::changes(\Spatie\Activitylog\Models\Activity::forSubject($lead)->latest('id')->first());
+    expect($lines)->toContain('Показ: — → 20.12.2026 15:00');
+});
+
+it('decides on the fresh row, not on the stale model', function () {
+    $m = manager();
+    $lead = Lead::factory()->for($client = clientWith())->create(['status' => LeadStatus::New]);
+    $stale = Lead::find($lead->id)->load('client');
+    $client->update(['manager_id' => manager('Алишер')->id]);
+    expect(fn () => app(LeadFunnel::class)->take($stale, $m))->toThrow(ActionRefused::class, 'Алишер');
+});

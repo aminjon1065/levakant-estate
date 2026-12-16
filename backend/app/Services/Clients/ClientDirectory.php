@@ -28,7 +28,7 @@ class ClientDirectory
                 return $client;
             });
         } catch (UniqueConstraintViolationException $e) {
-            return $this->find($phone) ?? throw $e;
+            return $this->find($phone, true) ?? throw $e;
         }
     }
 
@@ -44,10 +44,16 @@ class ClientDirectory
         $client->update(['manager_id' => $manager?->id]);
     }
 
-    private function find(string $phone): ?Client
+    /** После гонки читаем с блокировкой: обычное чтение в REPEATABLE READ не видит чужую запись. */
+    private function find(string $phone, bool $lock = false): ?Client
     {
-        $row = ClientPhone::where('phone', $phone)->first();
+        $rows = ClientPhone::where('phone', $phone);
+        $row = $lock ? $rows->sharedLock()->first() : $rows->first();
+        if ($row === null) {
+            return null;
+        }
+        $clients = Client::whereKey($row->client_id);
 
-        return $row?->client;
+        return $lock ? $clients->sharedLock()->first() : $clients->first();
     }
 }

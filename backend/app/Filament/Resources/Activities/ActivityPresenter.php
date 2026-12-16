@@ -18,6 +18,7 @@ use App\Enums\Role;
 use App\Support\FloorName;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Activity;
 
 /** Превращает запись журнала в строки; HTML не формирует — экранирует шаблон. */
@@ -163,19 +164,22 @@ class ActivityPresenter
             User::class => $field === 'role' ? (Role::tryFrom((string) $value)?->label() ?? '—') : (string) ($value ?? '—'),
             Client::class => $field === 'manager_id'
                 ? ($value === null ? '—' : (User::find($value)?->name ?? '—'))
-                : self::plain($value),
+                : self::plain($value, $field),
             Lead::class => match ($field) {
                 'type' => LeadType::tryFrom((string) $value)?->label() ?? '—',
                 'status' => LeadStatus::tryFrom((string) $value)?->label() ?? '—',
                 'lost_reason' => LostReason::tryFrom((string) $value)?->label() ?? '—',
-                default => self::plain($value),
+                default => self::plain($value, $field),
             },
             default => self::plain($value),
         };
     }
 
-    private static function plain(mixed $value): string
+    private static function plain(mixed $value, ?string $field = null): string
     {
+        if (in_array($field, ['next_contact_at', 'showing_at'], true) && $value !== null && $value !== '') {
+            return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y H:i');
+        }
         return $value === null || $value === '' ? '—' : (string) $value;
     }
 

@@ -32,11 +32,12 @@ it('attaches a repeat lead to the same client and keeps its manager', function (
 
 it('copies the WhatsApp click into a manual lead and assigns the client', function () {
     $m = manager();
-    $click = WaClick::create(['code' => 'R5K2', 'page' => '/kvartira/b6329/', 'utm_source' => 'instagram', 'created_at' => now()]);
+    $click = WaClick::create(['code' => 'R5K2', 'page' => '/kvartira/b6329/', 'unit_code' => '5-07', 'layout' => 'b6329', 'utm_source' => 'instagram', 'created_at' => now()]);
     $lead = app(LeadIntake::class)->manual(['name' => 'Зарина', 'phone' => '+7 916 123 45 67', 'type' => LeadType::Callback,
         'source' => LeadSource::WhatsApp, 'wa_click_id' => $click->id], $m);
     expect($lead->status)->toBe(LeadStatus::InProgress)->and($lead->utm_source)->toBe('instagram')
-        ->and($lead->page)->toBe('/kvartira/b6329/')->and($lead->client->manager_id)->toBe($m->id);
+        ->and($lead->page)->toBe('/kvartira/b6329/')->and($lead->unit_code)->toBe('5-07')->and($lead->layout)->toBe('b6329')
+        ->and($lead->client->manager_id)->toBe($m->id);
 });
 
 it('keeps personal data out of the lead journal', function () {
