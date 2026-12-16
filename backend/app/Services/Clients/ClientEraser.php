@@ -38,8 +38,10 @@ class ClientEraser
             }
 
             $locked->phones()->delete();
+            // Причина отказа остаётся для воронки, а пояснение к ней пишет менеджер — в нём бывают имя и телефоны.
             Lead::where('client_id', $locked->id)
-                ->update(['name' => null, 'phone' => null, 'comment' => null, 'ym_uid' => null, 'ga_cid' => null]);
+                ->update(['name' => null, 'phone' => null, 'comment' => null, 'ym_uid' => null, 'ga_cid' => null, 'lost_note' => null]);
+            $this->scrubLostNotes(Lead::where('client_id', $locked->id)->pluck('id')->all());
             $locked->update([
                 'name' => self::NAME,
                 'notes' => null,
@@ -59,5 +61,37 @@ class ClientEraser
             $client->setRawAttributes($locked->getAttributes(), true);
             $client->unsetRelation('phones');
         });
+    }
+
+    /**
+     * Из журнала заявок клиента убирается только пояснение к отказу; остальные поля
+     * (тип, статус, причина, показ) нужны воронке и персональных данных не содержат.
+     *
+     * @param  list<int>  $leadIds
+     */
+    private function scrubLostNotes(array $leadIds): void
+    {
+        if ($leadIds === []) {
+            return;
+        }
+
+        $activities = Activity::query()
+            ->where('subject_type', (new Lead)->getMorphClass())
+            ->whereIn('subject_id', $leadIds)
+            ->get();
+        foreach ($activities as $activity) {
+            $properties = $activity->properties->toArray();
+            $found = false;
+            foreach (['attributes', 'old'] as $key) {
+                if (is_array($properties[$key] ?? null) && array_key_exists('lost_note', $properties[$key])) {
+                    unset($properties[$key]['lost_note']);
+                    $found = true;
+                }
+            }
+            if ($found) {
+                $activity->properties = collect($properties);
+                $activity->save();
+            }
+        }
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\LeadStatus;
+use App\Enums\LostReason;
 use App\Exceptions\ActionRefused;
 use App\Filament\Resources\Activities\ActivityPresenter;
 use App\Filament\Resources\Clients\ClientResource;
@@ -11,6 +13,7 @@ use App\Models\Unit;
 use App\Services\Bookings\BookingService;
 use App\Services\Clients\ClientEditor;
 use App\Services\Clients\ClientEraser;
+use App\Services\Leads\LeadFunnel;
 use App\Services\Leads\LeadIntake;
 use Spatie\Activitylog\Models\Activity;
 
@@ -19,13 +22,20 @@ use function Pest\Livewire\livewire;
 beforeEach(fn () => seedSales());
 
 it('scrubs a client from leads and the journal', function () {
-    $client = clientWith('+992931234567', manager(), 'Фарход');
+    $client = clientWith('+992931234567', $m = manager(), 'Фарход');
     $client->update(['notes' => 'Звонить вечером']);
     $lead = app(LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '931234567', 'comment' => 'после 18:00']);
+    // Пояснение к отказу пишет менеджер — в нём бывают имя и телефоны (R18).
+    app(LeadFunnel::class)->move($lead, LeadStatus::Lost, $m, ['lost_reason' => LostReason::Other, 'lost_note' => 'Фарход купил у конкурента, жена 907654321']);
     app(ClientEraser::class)->erase($client, $d = director());
     $journal = Activity::all()->toJson(JSON_UNESCAPED_UNICODE);
     expect($journal)->not->toContain('Фарход')->not->toContain('Звонить вечером')->not->toContain('931234567')
+        ->not->toContain('907654321')
         ->and($lead->fresh()->only('name', 'phone', 'comment'))->toBe(['name' => null, 'phone' => null, 'comment' => null])
+        ->and($lead->fresh()->lost_note)->toBeNull()
+        ->and($lead->fresh()->lost_reason)->toBe(LostReason::Other)
+        ->and(Activity::forSubject($lead)->get()->flatMap(fn ($a) => ActivityPresenter::changes($a))->all())
+        ->toContain('Статус: Новая → Отказ')->toContain('Причина отказа: — → Другое')
         ->and(Activity::forSubject($client)->sole()->event)->toBe('client_erased')
         ->and(Activity::forSubject($client)->sole()->causer_id)->toBe($d->id);
 });
