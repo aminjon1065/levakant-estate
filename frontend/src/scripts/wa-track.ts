@@ -48,16 +48,24 @@ function currentUtm(): Record<string, string> {
   }
 }
 
+/** Ссылка на номер отдела продаж: https://wa.me/{номер} и дальше «?», «#» или конец адреса. */
+export function isSalesWaLink(a: HTMLAnchorElement): boolean {
+  const wa = document.documentElement.dataset.wa;
+  if (!wa) return false;
+  const sales = `https://wa.me/${wa}`;
+  const href = a.getAttribute('href') ?? '';
+  if (!href.startsWith(sales)) return false;
+  return href.length === sales.length || /[?#]/.test(href[sales.length]);
+}
+
 function onClick(api: string, e: Event): void {
   const target = e.target;
   if (!(target instanceof Element)) return;
   const a = target.closest('a[href]');
   if (!a) return;
   // Только ссылки на номер отдела продаж; «Отправить семье» (wa.me/?text=…) не трогаем
-  const sales = `https://wa.me/${document.documentElement.dataset.wa ?? ''}`;
+  if (!isSalesWaLink(a as HTMLAnchorElement)) return;
   const href = a.getAttribute('href') ?? '';
-  if (!document.documentElement.dataset.wa || !href.startsWith(sales)) return;
-  if (href.length > sales.length && !/[?#]/.test(href[sales.length])) return;
 
   // Страница могла переписать ссылку после прошлого клика — тогда текущий адрес и есть основа
   const base = a.hasAttribute('data-wa-coded') && href === a.getAttribute('data-wa-coded') ? (a.getAttribute('data-wa-base') ?? href) : href;

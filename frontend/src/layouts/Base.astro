@@ -2,7 +2,8 @@
 import '@fontsource-variable/oswald';
 import '@fontsource-variable/golos-text';
 import '../styles/global.css';
-import { SITE } from '../lib/site';
+import { SITE, ANALYTICS } from '../lib/site';
+import Analytics from '../components/Analytics.astro';
 import LeadModal from '../components/LeadModal.astro';
 
 interface Props {
@@ -18,10 +19,13 @@ const { title, description, bar = true, tone = 'light' } = Astro.props;
 const dark = tone === 'dark';
 // Форма заявки — только когда сайт собран с адресом сервера продаж
 const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+// Счётчики и цели — только когда задан хотя бы один номер, независимо от сервера продаж
+const ymId = /^\d+$/.test(ANALYTICS.metrika.trim()) ? ANALYTICS.metrika.trim() : '';
+const hasAnalytics = Boolean(ymId || ANALYTICS.ga4.trim());
 ---
 
 <!doctype html>
-<html lang="ru" class:list={[{ 'tone-dark': dark }]} data-base="/" data-index="" data-wa={SITE.whatsapp}>
+<html lang="ru" class:list={[{ 'tone-dark': dark }]} data-base="/" data-index="" data-wa={SITE.whatsapp} data-ym={ymId || undefined}>
   <head>
     <meta charset="utf-8" />
     <title>{title}</title>
@@ -32,11 +36,20 @@ const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {hasAnalytics && <Analytics />}
     <slot name="head" />
   </head>
   <body class:list={[{ 'has-bar': bar, 'tone-dark': dark }]}>
     <slot />
     {hasApi && <LeadModal />}
+    {
+      hasAnalytics && (
+        <script>
+          import { installGoalListeners } from '../scripts/goal-listeners';
+          installGoalListeners();
+        </script>
+      )
+    }
     {
       hasApi && (
         <script>

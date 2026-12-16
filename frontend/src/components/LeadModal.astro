@@ -18,13 +18,13 @@ import { COUNTRY_CODES } from '../lib/phone';
     </div>
 
     <form class="lf__form" data-lead-form method="dialog" novalidate>
-      <div class="lf__f">
+      <div class="lf__f ym-hide-content">
         <label class="lf__l" for="lead-name">Имя</label>
-        <input class="lf__i" id="lead-name" name="name" type="text" autocomplete="name" maxlength="100" aria-describedby="lead-name-err" />
+        <input class="lf__i ym-disable-keys" id="lead-name" name="name" type="text" autocomplete="name" maxlength="100" aria-describedby="lead-name-err" />
         <p class="lf__err" id="lead-name-err" aria-live="polite"></p>
       </div>
 
-      <div class="lf__f">
+      <div class="lf__f ym-hide-content">
         <label class="lf__l" for="lead-phone">Телефон</label>
         <div class="lf__tel">
           <div class="lf__cc">
@@ -34,21 +34,21 @@ import { COUNTRY_CODES } from '../lib/phone';
               {COUNTRY_CODES.map((c, i) => <option value={c.code} selected={i === 0}>{c.label} {c.code}</option>)}
             </select>
           </div>
-          <input class="lf__i" id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="93 123 45 67" aria-describedby="lead-phone-err" />
+          <input class="lf__i ym-disable-keys" id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="93 123 45 67" aria-describedby="lead-phone-err" />
         </div>
         <p class="lf__err" id="lead-phone-err" aria-live="polite"></p>
       </div>
 
-      <div class="lf__f" data-lead-visit hidden>
+      <div class="lf__f ym-hide-content" data-lead-visit hidden>
         <label class="lf__l" for="lead-visit">Удобные день и время показа</label>
-        <input class="lf__i" id="lead-visit" name="visit_at" type="datetime-local" disabled aria-describedby="lead-visit-hint lead-visit-err" />
+        <input class="lf__i ym-disable-keys" id="lead-visit" name="visit_at" type="datetime-local" disabled aria-describedby="lead-visit-hint lead-visit-err" />
         <p class="lf__hint" id="lead-visit-hint">Время Душанбе. Покажем квартиру в доме или по видеосвязи.</p>
         <p class="lf__err" id="lead-visit-err" aria-live="polite"></p>
       </div>
 
-      <div class="lf__f">
+      <div class="lf__f ym-hide-content">
         <label class="lf__l" for="lead-comment">Комментарий <span>— по желанию</span></label>
-        <textarea class="lf__i lf__ta" id="lead-comment" name="comment" rows="2" maxlength="1000" aria-describedby="lead-comment-err"></textarea>
+        <textarea class="lf__i ym-disable-keys lf__ta" id="lead-comment" name="comment" rows="2" maxlength="1000" aria-describedby="lead-comment-err"></textarea>
         <p class="lf__err" id="lead-comment-err" aria-live="polite"></p>
       </div>
 
@@ -58,7 +58,7 @@ import { COUNTRY_CODES } from '../lib/phone';
         <input id="lead-website" name="website" type="text" tabindex="-1" autocomplete="off" />
       </div>
 
-      <div class="lf__fail" data-lead-fail role="alert" hidden>
+      <div class="lf__fail ym-hide-content" data-lead-fail role="alert" hidden>
         <p><b>Не удалось отправить.</b> Напишите нам в WhatsApp — текст заявки уже готов.</p>
         <a class="btn lf__btn" href="https://wa.me/" rel="noopener" data-lead-wa>
           <span>Написать в WhatsApp</span>

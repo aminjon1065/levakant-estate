@@ -3,6 +3,7 @@
 // То, что вводит покупатель, не попадает ни в адрес страницы, ни в консоль, ни в хранилище браузера.
 import { waLink } from '../lib/site';
 import { codeOf, formatLocal, fullPhone } from '../lib/phone';
+import { goal } from './analytics';
 import { UTM_KEYS, analyticsIds, readAttribution, type Attribution } from './attribution';
 
 export type LeadType = 'callback' | 'visit' | 'booking' | 'prices' | 'commercial';
@@ -365,6 +366,7 @@ export function initLeadForms(api: string): void {
     setPending(false);
 
     if (res.ok) {
+      goal(`lead_${sent.type}`, sent.unitCode ? { unit: sent.unitCode } : undefined);
       form.reset();
       syncCode();
       doneNumber.textContent = String(res.number);
