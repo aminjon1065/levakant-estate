@@ -181,10 +181,7 @@ class DealService
 
             $input = new DealInput(...array_merge(get_object_vars($input), ['unit' => $unit, 'booking' => $booking]));
             $project = $unit->project;
-            // Скидка за оплату сразу остаётся прежней; нынешняя настройка — только если оплата стала «Сразу».
-            $fullPay = $fresh->payment === PaymentMethod::Full && $fresh->full_pay_discount !== null
-                ? $fresh->full_pay_discount
-                : $project->full_pay_discount;
+            $fullPay = $this->fullPayDiscount($project, $fresh);
             [$listPrice, $manual] = $this->listPrice($input, $fresh);
             $quote = $this->quote($input, $listPrice, $fullPay);
             $changes = array_merge($this->terms($input, $quote, $fullPay, $manual), [
@@ -536,11 +533,11 @@ class DealService
      * Цена по прайсу и введена ли она вручную.
      * Оформление (и аренда на согласовании, ставшая продажей): цена брони → цена помещения → введённая.
      * Правка продажи не перечитывает помещение: ручная цена остаётся ручной и правится вводом,
-     * иначе — цена брони или сохранённая в сделке.
+     * иначе — цена брони или сохранённая в сделке. Открыт для расчёта в форме сделки: правило одно.
      *
      * @return array{0: ?int, 1: bool}
      */
-    private function listPrice(DealInput $input, ?Deal $deal = null): array
+    public function listPrice(DealInput $input, ?Deal $deal = null): array
     {
         if ($deal?->list_price !== null) {
             return $deal->manual_list_price
@@ -550,6 +547,16 @@ class DealService
         $catalog = $input->booking?->price ?? $input->unit->price;
 
         return $catalog === null ? [$input->listPrice, true] : [$catalog, false];
+    }
+
+    /**
+     * Процент скидки за оплату сразу. При правке остаётся прежним; нынешняя настройка — только если оплата стала «Сразу».
+     */
+    public function fullPayDiscount(Project $project, ?Deal $deal = null): int
+    {
+        return $deal?->payment === PaymentMethod::Full && $deal->full_pay_discount !== null
+            ? $deal->full_pay_discount
+            : $project->full_pay_discount;
     }
 
     /**

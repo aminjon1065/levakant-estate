@@ -34,12 +34,16 @@ class SalesAccess
         };
     }
 
-    /** Руководитель — сделку на согласовании или действующую, менеджер — только свою сделку на согласовании. */
+    /**
+     * Руководитель — сделку на согласовании или действующую, менеджер — только свою сделку на согласовании.
+     * Своя — та, которую он ведёт: после передачи другому менеджеру автор её уже не правит
+     * (иначе его правка тихо вернула бы сделку ему). Причины согласования по-прежнему считаются по автору.
+     */
     public static function canEditDeal(User $user, Deal $deal): bool
     {
         return match ($user->role) {
             Role::Director => in_array($deal->status, [DealStatus::Pending, DealStatus::Active], true),
-            Role::Manager => $deal->status === DealStatus::Pending && $deal->created_by === $user->id,
+            Role::Manager => $deal->status === DealStatus::Pending && $deal->manager_id === $user->id,
             default => false,
         };
     }

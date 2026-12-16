@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Clients\Pages;
 
 use App\Exceptions\ActionRefused;
+use App\Filament\Resources\Bookings\Actions\BookingActions;
 use App\Filament\Resources\Clients\ClientResource;
 use App\Filament\Resources\Clients\Schemas\ClientForm;
 use App\Models\Client;
@@ -28,6 +29,8 @@ class ViewClient extends ViewRecord
     {
         return [
             EditAction::make(),
+            BookingActions::bookClient(),
+            BookingActions::sellClient(),
             Action::make('note')
                 ->label('Заметка')
                 ->icon('heroicon-o-pencil-square')

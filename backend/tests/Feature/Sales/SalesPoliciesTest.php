@@ -38,9 +38,14 @@ it('closes everything sales to the administrator', function () {
 });
 
 it('guards deal decisions for the director', function () {
-    $deal = Deal::factory()->create(['status' => DealStatus::Pending, 'created_by' => $this->own->id]);
+    $deal = Deal::factory()->create(['status' => DealStatus::Pending, 'manager_id' => $this->own->id]);
     expect($this->own->can('update', $deal))->toBeTrue()->and($this->own->can('approve', $deal))->toBeFalse()
         ->and(director()->can('approve', $deal))->toBeTrue()->and($this->other->can('update', $deal))->toBeFalse();
+});
+
+it('lets the deal\'s manager, not its author, edit a reassigned pending deal', function () {
+    $deal = Deal::factory()->create(['status' => DealStatus::Pending, 'manager_id' => $this->other->id, 'created_by' => $this->own->id]);
+    expect($this->other->can('update', $deal))->toBeTrue()->and($this->own->can('update', $deal))->toBeFalse();
 });
 
 it('never deletes sales records', function () {
