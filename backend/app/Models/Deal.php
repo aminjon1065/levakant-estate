@@ -89,4 +89,13 @@ class Deal extends Model
     {
         return $this->buyers->first(fn (Client $client) => (bool) $client->pivot->is_primary);
     }
+
+    /** Действующая аренда, у которой дата «по» уже прошла: руководитель её продлевает или завершает. */
+    public function leaseEnded(): bool
+    {
+        return $this->kind === DealKind::Lease
+            && $this->status === DealStatus::Active
+            && $this->lease_to !== null
+            && $this->lease_to->lt(today());
+    }
 }

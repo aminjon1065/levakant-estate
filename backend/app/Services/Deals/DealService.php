@@ -23,14 +23,17 @@ use App\Models\User;
 use App\Services\Leads\LeadFunnel;
 use App\Services\Units\StatusChanger;
 use App\Support\SalesAccess;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Порядок блокировок во всех действиях: помещение → сделка → бронь → покупатели по возрастанию id → заявки
  * (так же, как в BookingService и LeadFunnel). Решения принимаются по перечитанным строкам,
- * обычные (неблокирующие) чтения идут только после блокировок.
+ * обычные (неблокирующие) чтения идут только после блокировок: покупателей сделки тоже читаем блокирующим
+ * чтением, чтобы снимок транзакции не сложился раньше блокировки клиентов.
  */
 class DealService
 {
@@ -56,11 +59,12 @@ class DealService
             // Дальше цена и причины считаются по перечитанным помещению и брони, а не по форме.
             $input = new DealInput(...array_merge(get_object_vars($input), ['unit' => $unit, 'booking' => $booking]));
             $project = $unit->project;
-            $quote = $this->quote($input, $project);
+            // Цена по прайсу = цена брони → цена помещения → введённая вручную.
+            $quote = $this->quote($input, $booking?->price ?? $unit->price ?? $input->listPrice, $project->full_pay_discount);
             $reasons = $by->isDirector() ? [] : $this->approvalReasons($input, $quote, $project);
 
             try {
-                $deal = Deal::create(array_merge($this->terms($input, $quote, $project), [
+                $deal = Deal::create(array_merge($this->terms($input, $quote, $project->full_pay_discount), [
                     'unit_id' => $unit->id,
                     'booking_id' => $booking?->id,
                     'manager_id' => $input->manager->id,
@@ -74,14 +78,8 @@ class DealService
             } catch (UniqueConstraintViolationException) {
                 throw new ActionRefused('По помещению уже есть сделка.');
             }
-            $deal->buyers()->attach(collect($buyerIds)
-                ->mapWithKeys(fn (int $id) => [$id => ['is_primary' => $id === $input->primaryBuyerId]])->all());
-
-            if ($input->manager->isManager()) {
-                foreach ($buyers->whereNull('manager_id') as $buyer) {
-                    $buyer->update(['manager_id' => $input->manager->id]);
-                }
-            }
+            $deal->buyers()->attach($this->buyerRows($buyerIds, $input->primaryBuyerId));
+            $this->assignBuyers($buyers, $input->manager);
 
             if ($reasons === []) {
                 $this->activate($deal, $unit, $booking, $by);
@@ -104,16 +102,9 @@ class DealService
         DB::transaction(function () use ($deal, $by) {
             [$unit, $fresh] = $this->lockPending($deal);
             $booking = $fresh->booking_id === null ? null : Booking::whereKey($fresh->booking_id)->lockForUpdate()->firstOrFail();
-            // Покупателей сделки меняют только под блокировкой помещения, которую мы уже держим.
-            $this->lockClients($fresh->buyers()->orderBy('clients.id')->pluck('clients.id')->all());
+            $this->lockClients(array_keys($this->lockBuyers($fresh)));
 
-            $fresh->update([
-                'status' => DealStatus::Active,
-                'deposit' => $booking !== null ? $booking->deposit_amount : $fresh->deposit,
-                'decided_by' => $by->id,
-                'decided_at' => now()->startOfSecond(),
-            ]);
-            $this->activate($fresh, $unit, $booking, $by);
+            $this->activatePending($fresh, $unit, $booking, $by, ['decided_by' => $by->id, 'decided_at' => now()->startOfSecond()]);
             $deal->setRawAttributes($fresh->getAttributes(), true);
         });
     }
@@ -121,13 +112,7 @@ class DealService
     public function reject(Deal $deal, string $reason, User $by): void
     {
         $this->checkDirector($by);
-        $reason = trim($reason);
-        if ($reason === '') {
-            throw new ActionRefused('Укажите причину.');
-        }
-        if (mb_strlen($reason) > 255) {
-            throw new ActionRefused('Причина — не длиннее 255 знаков.');
-        }
+        $reason = $this->checkReason($reason);
 
         DB::transaction(function () use ($deal, $reason, $by) {
             [$unit, $fresh] = $this->lockPending($deal);
@@ -147,6 +132,133 @@ class DealService
     }
 
     /**
+     * Правка: помещение и бронь не меняются, цена и площадь — на момент сделки (см. listPriceOnUpdate).
+     * На согласовании причины считаются заново как для автора сделки; не осталось — сделка начинает действовать.
+     * Действующую правит только руководитель: статус не меняется, причины не считаются.
+     */
+    public function update(Deal $deal, DealInput $input, User $by): void
+    {
+        DB::transaction(function () use ($deal, $input, $by) {
+            [$unit, $fresh] = $this->lockDeal($deal);
+            if (! SalesAccess::canEditDeal($by, $fresh)) {
+                throw new ActionRefused($by->isManager() && $fresh->status === DealStatus::Active
+                    ? 'Действующую сделку правит только руководитель.'
+                    : 'Эту сделку править нельзя.');
+            }
+            if ($input->unit->id !== $fresh->unit_id) {
+                throw new ActionRefused('Помещение сделки менять нельзя.');
+            }
+            if ($input->booking !== null && $input->booking->id !== $fresh->booking_id) {
+                throw new ActionRefused('Бронь сделки менять нельзя.');
+            }
+            $active = $fresh->status === DealStatus::Active;
+            if ($active && $input->kind !== $fresh->kind) {
+                throw new ActionRefused('Вид действующей сделки менять нельзя — расторгните её и оформите новую.');
+            }
+            $buyerIds = $this->checkInput($input, $by);
+
+            $booking = $fresh->booking_id === null ? null : Booking::whereKey($fresh->booking_id)->lockForUpdate()->firstOrFail();
+            $before = $this->lockBuyers($fresh);
+            $oldIds = array_keys($before);
+            $buyers = $this->lockClients(collect($oldIds)->merge($buyerIds)->unique()->sort()->values()->all())
+                ->whereIn('id', $buyerIds);
+
+            if ($booking !== null && ! in_array($booking->client_id, $buyerIds, true)) {
+                throw new ActionRefused('Клиент брони должен быть среди покупателей.');
+            }
+            $this->checkKind($unit, $input->kind);
+            // Права — как при оформлении, но только на добавленных: прежние покупатели уже проверены.
+            $this->checkBuyers($buyers->whereNotIn('id', $oldIds), $by);
+
+            $input = new DealInput(...array_merge(get_object_vars($input), ['unit' => $unit, 'booking' => $booking]));
+            $project = $unit->project;
+            // Скидка за оплату сразу остаётся прежней; нынешняя настройка — только если оплата стала «Сразу».
+            $fullPay = $fresh->payment === PaymentMethod::Full && $fresh->full_pay_discount !== null
+                ? $fresh->full_pay_discount
+                : $project->full_pay_discount;
+            $quote = $this->quote($input, $this->listPriceOnUpdate($fresh, $input), $fullPay);
+            $changes = array_merge($this->terms($input, $quote, $fullPay), [
+                'manager_id' => $input->manager->id,
+                'kind' => $input->kind,
+            ]);
+
+            $this->syncBuyers($fresh, $before, $buyerIds, $input->primaryBuyerId, $by);
+            $this->assignBuyers($buyers, $input->manager);
+
+            if ($active) {
+                $fresh->update($changes);
+                $this->funnel->onBuyersChanged($fresh, array_values(array_diff($buyerIds, $oldIds)), array_values(array_diff($oldIds, $buyerIds)));
+            } else {
+                $reasons = $fresh->creator->isDirector() ? [] : $this->approvalReasons($input, $quote, $project);
+                $changes['approval_reasons'] = array_map(fn (ApprovalReason $r) => $r->value, $reasons);
+                if ($reasons === []) {
+                    $this->activatePending($fresh, $unit, $booking, $by, $changes);
+                } else {
+                    $fresh->update(array_merge($changes, ['deposit' => $booking !== null ? $booking->deposit_amount : $fresh->deposit]));
+                }
+            }
+
+            $deal->setRawAttributes($fresh->getAttributes(), true);
+            $deal->unsetRelation('buyers');
+        });
+    }
+
+    /** Помещение — «Свободно», бронь остаётся «перешла в сделку»: задаток и возвраты в этапе 2 — заметкой. */
+    public function terminate(Deal $deal, string $reason, User $by): void
+    {
+        if (! $by->isDirector()) {
+            throw new ActionRefused('Расторгнуть может только руководитель.');
+        }
+        $reason = $this->checkReason($reason);
+
+        DB::transaction(function () use ($deal, $reason, $by) {
+            [$unit, $fresh] = $this->lockDeal($deal);
+            if ($fresh->status !== DealStatus::Active) {
+                throw new ActionRefused('Расторгнуть можно только действующую сделку.');
+            }
+            $this->lockClients(array_keys($this->lockBuyers($fresh)));
+
+            $fresh->update(['status' => DealStatus::Terminated, 'ended_at' => now()->startOfSecond(), 'end_reason' => $reason]);
+            $this->statuses->apply($unit, UnitStatus::Free, $by, "Сделка расторгнута: {$reason}");
+            $this->funnel->onDealTerminated($fresh);
+            $deal->setRawAttributes($fresh->getAttributes(), true);
+        });
+    }
+
+    /** Новая дата «по» действующей аренды; пишется в журнал как правка сделки. */
+    public function extendLease(Deal $deal, CarbonInterface $leaseTo, User $by): void
+    {
+        if (! $by->isDirector()) {
+            throw new ActionRefused('Продлить аренду может только руководитель.');
+        }
+
+        DB::transaction(function () use ($deal, $leaseTo) {
+            [, $fresh] = $this->lockActiveLease($deal);
+            if ($leaseTo->toDateString() <= $fresh->lease_from->toDateString()) {
+                throw new ActionRefused('Дата «по» должна быть позже даты «с».');
+            }
+
+            $fresh->update(['lease_to' => $leaseTo->toDateString()]);
+            $deal->setRawAttributes($fresh->getAttributes(), true);
+        });
+    }
+
+    /** Аренда завершена, лот снова «Свободно». Заявки остаются «Сделка»: сделка состоялась. */
+    public function completeLease(Deal $deal, User $by): void
+    {
+        if (! $by->isDirector()) {
+            throw new ActionRefused('Завершить аренду может только руководитель.');
+        }
+
+        DB::transaction(function () use ($deal, $by) {
+            [$unit, $fresh] = $this->lockActiveLease($deal);
+            $fresh->update(['status' => DealStatus::Completed, 'ended_at' => now()->startOfSecond()]);
+            $this->statuses->apply($unit, UnitStatus::Free, $by, "Аренда по сделке №{$fresh->id} завершена");
+            $deal->setRawAttributes($fresh->getAttributes(), true);
+        });
+    }
+
+    /**
      * Почему сделку менеджера должен одобрить руководитель. Для руководителя не вызывается.
      * У аренды цены нет: $quote — null, причина одна — «аренда».
      *
@@ -157,12 +269,21 @@ class DealService
         if ($input->kind === DealKind::Lease) {
             return [ApprovalReason::Lease];
         }
+        if ($quote === null) {
+            throw new LogicException('Для продажи нужен расчёт цены.');
+        }
 
         $reasons = [];
         if (($input->booking?->price ?? $input->unit->price) === null) {
             $reasons[] = ApprovalReason::NoListPrice;
         }
-        if ($quote->ownDiscount * 100 > ($quote->listPrice - $quote->standardDiscount) * $project->manager_discount_limit) {
+        $overLimit = match ($input->discountValue === null ? null : $input->discountType) {
+            // Процент сверяется с лимитом как введён: округление суммы не должно делать скидку «сверх лимита».
+            DiscountType::Percent => $input->discountValue > $project->manager_discount_limit,
+            DiscountType::Amount => $quote->ownDiscount * 100 > ($quote->listPrice - $quote->standardDiscount) * $project->manager_discount_limit,
+            null => false,
+        };
+        if ($overLimit) {
             $reasons[] = ApprovalReason::DiscountOverLimit;
         }
         if ($input->payment === PaymentMethod::Installment) {
@@ -306,14 +427,13 @@ class DealService
         }
     }
 
-    /** Цена по прайсу = цена брони → цена помещения → введённая вручную. У аренды цены нет. */
-    private function quote(DealInput $input, Project $project): ?DealQuote
+    /** У аренды цены нет. */
+    private function quote(DealInput $input, ?int $listPrice, int $fullPayDiscount): ?DealQuote
     {
         if ($input->kind === DealKind::Lease) {
             return null;
         }
 
-        $listPrice = $input->booking?->price ?? $input->unit->price ?? $input->listPrice;
         if ($listPrice === null) {
             throw new ActionRefused('У помещения нет цены по прайсу — укажите её.');
         }
@@ -321,7 +441,7 @@ class DealService
             throw new ActionRefused('Цена по прайсу должна быть больше нуля.');
         }
 
-        $quote = $this->pricing->quote($listPrice, $input->payment, $project->full_pay_discount, $input->discountType, $input->discountValue);
+        $quote = $this->pricing->quote($listPrice, $input->payment, $fullPayDiscount, $input->discountType, $input->discountValue);
         if ($quote->listPrice - $quote->standardDiscount - $quote->ownDiscount < 1) {
             throw new ActionRefused('Скидка больше цены.');
         }
@@ -333,7 +453,7 @@ class DealService
     }
 
     /** Условия сделки: поля, которые к виду сделки или способу оплаты не относятся, — пустые. */
-    private function terms(DealInput $input, ?DealQuote $quote, Project $project): array
+    private function terms(DealInput $input, ?DealQuote $quote, int $fullPayDiscount): array
     {
         $note = trim((string) $input->note);
         $terms = [
@@ -358,7 +478,7 @@ class DealService
         return array_merge($terms, [
             'list_price' => $quote->listPrice,
             'payment' => $input->payment,
-            'full_pay_discount' => $input->payment === PaymentMethod::Full ? $project->full_pay_discount : null,
+            'full_pay_discount' => $input->payment === PaymentMethod::Full ? $fullPayDiscount : null,
             'standard_discount' => $quote->standardDiscount,
             'discount_type' => $input->discountValue === null ? null : $input->discountType,
             'discount_value' => $input->discountValue,
@@ -381,6 +501,104 @@ class DealService
     }
 
     /**
+     * Сделка на согласовании начинает действовать (одобрение или правка без причин) — только пока её бронь
+     * активна, а помещение держится в «Бронь».
+     */
+    private function activatePending(Deal $deal, Unit $unit, ?Booking $booking, User $by, array $changes): void
+    {
+        if ($booking !== null && ! $booking->isActive()) {
+            throw new ActionRefused('Бронь по сделке уже закрыта.');
+        }
+        if ($unit->status !== UnitStatus::Reserved) {
+            throw new ActionRefused('Помещение уже не в статусе «Бронь».');
+        }
+
+        $deal->update(array_merge($changes, [
+            'status' => DealStatus::Active,
+            'deposit' => $booking !== null ? $booking->deposit_amount : $deal->deposit,
+        ]));
+        $this->activate($deal, $unit, $booking, $by);
+    }
+
+    /**
+     * Правка не перечитывает цену помещения: цена брони, иначе сохранённая в сделке. Введённая вручную —
+     * только если у брони и помещения цены нет. Цена помещения — только сделке, у которой цены ещё не было
+     * (аренда на согласовании стала продажей).
+     */
+    private function listPriceOnUpdate(Deal $deal, DealInput $input): ?int
+    {
+        if ($input->booking?->price !== null) {
+            return $input->booking->price;
+        }
+        if ($input->unit->price === null) {
+            return $input->listPrice ?? $deal->list_price;
+        }
+
+        return $deal->list_price ?? $input->unit->price;
+    }
+
+    /**
+     * Меняет покупателей, если поменялся состав или основной, и пишет это в журнал.
+     *
+     * @param  array<int, bool>  $before  id клиента => основной
+     * @param  list<int>  $buyerIds
+     */
+    private function syncBuyers(Deal $deal, array $before, array $buyerIds, int $primaryId, User $by): void
+    {
+        $oldIds = array_keys($before);
+        $oldPrimary = array_search(true, $before, true);
+        $oldPrimary = $oldPrimary === false ? null : $oldPrimary;
+        if ($oldIds === $buyerIds && $oldPrimary === $primaryId) {
+            return;
+        }
+
+        $deal->buyers()->sync($this->buyerRows($buyerIds, $primaryId));
+        activity()
+            ->performedOn($deal)
+            ->causedBy($by)
+            ->event('buyers_changed')
+            ->withProperties(['from' => $oldIds, 'to' => $buyerIds, 'primary_from' => $oldPrimary, 'primary_to' => $primaryId])
+            ->log('Покупатели изменены');
+    }
+
+    /**
+     * @param  list<int>  $buyerIds
+     * @return array<int, array{is_primary: bool}>
+     */
+    private function buyerRows(array $buyerIds, int $primaryId): array
+    {
+        return collect($buyerIds)->mapWithKeys(fn (int $id) => [$id => ['is_primary' => $id === $primaryId]])->all();
+    }
+
+    /**
+     * Неназначенные покупатели становятся клиентами менеджера сделки (у руководителя своих клиентов нет).
+     *
+     * @param  Collection<int, Client>  $buyers
+     */
+    private function assignBuyers(Collection $buyers, User $manager): void
+    {
+        if (! $manager->isManager()) {
+            return;
+        }
+        foreach ($buyers->whereNull('manager_id') as $buyer) {
+            $buyer->update(['manager_id' => $manager->id]);
+        }
+    }
+
+    /**
+     * Покупатели сделки блокирующим чтением: обычное сложило бы снимок транзакции до блокировки клиентов.
+     *
+     * @return array<int, bool> id клиента => основной, по возрастанию id
+     */
+    private function lockBuyers(Deal $deal): array
+    {
+        return DB::table('deal_buyers')->where('deal_id', $deal->id)->orderBy('client_id')->lockForUpdate()
+            ->pluck('is_primary', 'client_id')
+            ->map(fn ($primary) => (bool) $primary)
+            ->all();
+    }
+
+    /**
      * @param  list<int>  $ids  по возрастанию
      * @return Collection<int, Client>
      */
@@ -395,15 +613,47 @@ class DealService
     }
 
     /** @return array{0: Unit, 1: Deal} */
-    private function lockPending(Deal $deal): array
+    private function lockDeal(Deal $deal): array
     {
         $unit = Unit::whereKey($deal->unit_id)->lockForUpdate()->firstOrFail();
         $fresh = Deal::whereKey($deal->id)->lockForUpdate()->firstOrFail();
+
+        return [$unit, $fresh];
+    }
+
+    /** @return array{0: Unit, 1: Deal} */
+    private function lockPending(Deal $deal): array
+    {
+        [$unit, $fresh] = $this->lockDeal($deal);
         if ($fresh->status !== DealStatus::Pending) {
             throw new ActionRefused('Сделка не на согласовании.');
         }
 
         return [$unit, $fresh];
+    }
+
+    /** @return array{0: Unit, 1: Deal} */
+    private function lockActiveLease(Deal $deal): array
+    {
+        [$unit, $fresh] = $this->lockDeal($deal);
+        if ($fresh->status !== DealStatus::Active || $fresh->kind !== DealKind::Lease) {
+            throw new ActionRefused('Это не действующая аренда.');
+        }
+
+        return [$unit, $fresh];
+    }
+
+    private function checkReason(string $reason): string
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new ActionRefused('Укажите причину.');
+        }
+        if (mb_strlen($reason) > 255) {
+            throw new ActionRefused('Причина — не длиннее 255 знаков.');
+        }
+
+        return $reason;
     }
 
     private function checkDirector(User $by): void

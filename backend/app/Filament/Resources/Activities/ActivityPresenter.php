@@ -181,6 +181,9 @@ class ActivityPresenter
         if ($activity->event === 'password_changed') {
             return ['Пароль изменён'];
         }
+        if ($activity->event === 'buyers_changed' && $class === Deal::class) {
+            return self::buyerLines($activity);
+        }
         if ($activity->event === 'created' && $class === Unit::class) {
             return ['Создано'];
         }
@@ -277,6 +280,33 @@ class ActivityPresenter
             'approval_reasons' => self::reasons($value),
             default => self::plain($value, $field),
         };
+    }
+
+    /** @return list<string> */
+    private static function buyerLines(Activity $activity): array
+    {
+        $from = array_map('intval', $activity->properties['from'] ?? []);
+        $to = array_map('intval', $activity->properties['to'] ?? []);
+        $primaryFrom = isset($activity->properties['primary_from']) ? (int) $activity->properties['primary_from'] : null;
+        $primaryTo = isset($activity->properties['primary_to']) ? (int) $activity->properties['primary_to'] : null;
+        $clients = Client::whereKey(array_merge($from, $to))->get(['id', 'name', 'erased_at'])->keyBy('id');
+        // Имя стёртого по просьбе клиента в журнале не показываем.
+        $name = fn (?int $id): string => match (true) {
+            $id === null => '—',
+            $clients->has($id) && $clients[$id]->erased_at === null => (string) $clients[$id]->name,
+            default => 'удалённый клиент',
+        };
+        $list = fn (array $ids): string => $ids === [] ? '—' : implode(', ', array_map($name, $ids));
+
+        $lines = [];
+        if ($from !== $to) {
+            $lines[] = 'Покупатели: '.$list($from).' → '.$list($to);
+        }
+        if ($primaryFrom !== $primaryTo) {
+            $lines[] = 'Основной покупатель: '.$name($primaryFrom).' → '.$name($primaryTo);
+        }
+
+        return $lines;
     }
 
     private static function reasons(mixed $value): string

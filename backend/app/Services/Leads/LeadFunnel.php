@@ -7,6 +7,7 @@ use App\Enums\LostReason;
 use App\Enums\Role;
 use App\Exceptions\ActionRefused;
 use App\Enums\BookingStatus;
+use App\Enums\DealStatus;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Deal;
@@ -105,13 +106,65 @@ class LeadFunnel
      */
     public function onDealActive(Deal $deal): void
     {
-        $clientIds = $deal->buyers()->orderBy('clients.id')->pluck('clients.id');
+        $this->enterDeal($deal->buyers()->orderBy('clients.id')->pluck('clients.id')->all());
+    }
+
+    /**
+     * Вызывается внутри транзакции расторжения, под блокировкой покупателей: у покупателя без другой
+     * действующей сделки заявки «Сделка» возвращаются в «Бронь», если у него есть активная бронь, иначе в «В работе».
+     */
+    public function onDealTerminated(Deal $deal): void
+    {
+        $this->leaveDeal($deal, $deal->buyers()->orderBy('clients.id')->pluck('clients.id')->all());
+    }
+
+    /**
+     * Покупателей действующей сделки поправили (под блокировкой всех прежних и новых покупателей):
+     * у добавленных заявки идут в «Сделка», у убранных — обратно, как при расторжении.
+     *
+     * @param  list<int>  $added
+     * @param  list<int>  $removed
+     */
+    public function onBuyersChanged(Deal $deal, array $added, array $removed): void
+    {
+        $this->enterDeal($added);
+        $this->leaveDeal($deal, $removed);
+    }
+
+    /** @param list<int> $clientIds */
+    private function enterDeal(array $clientIds): void
+    {
         foreach ($clientIds as $clientId) {
             $leads = Lead::where('client_id', $clientId)->lockForUpdate()->get();
             foreach ($leads as $lead) {
                 if ($lead->status->isOpen() || $lead->status === LeadStatus::Booked) {
                     $lead->update(['status' => LeadStatus::Deal]);
                 }
+            }
+        }
+    }
+
+    /**
+     * Обычные чтения сделок и броней — только после блокировки клиентов вызывающим:
+     * брони и сделки клиента меняются только под его блокировкой.
+     *
+     * @param  list<int>  $clientIds
+     */
+    private function leaveDeal(Deal $deal, array $clientIds): void
+    {
+        foreach ($clientIds as $clientId) {
+            $inOtherDeal = Deal::whereKeyNot($deal->id)
+                ->where('status', DealStatus::Active->value)
+                ->whereHas('buyers', fn ($query) => $query->where('clients.id', $clientId))
+                ->exists();
+            if ($inOtherDeal) {
+                continue;
+            }
+
+            $booked = Booking::where('client_id', $clientId)->where('status', BookingStatus::Active->value)->exists();
+            $leads = Lead::where('client_id', $clientId)->where('status', LeadStatus::Deal->value)->lockForUpdate()->get();
+            foreach ($leads as $lead) {
+                $lead->update(['status' => $booked ? LeadStatus::Booked : LeadStatus::InProgress]);
             }
         }
     }
