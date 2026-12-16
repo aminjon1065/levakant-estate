@@ -6,6 +6,8 @@ use App\Models\Floor;
 use App\Models\Project;
 use App\Models\Unit;
 use App\Services\Units\UnitImporter;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Database\Seeders\ProjectSeeder;
 
 beforeEach(function () {
@@ -47,4 +49,33 @@ it('allows only the site origin', function () use ($get) {
 it('limits request rate', function () use ($get) {
     foreach (range(1, 60) as $_) $get()->assertOk();
     $get()->assertStatus(429);
+});
+
+it('shows a status change on the next request', function () use ($get) {
+    $get();
+    Unit::firstWhere('code', '5-10')->update(['status' => UnitStatus::Reserved]);
+    expect(collect($get()->json('units'))->firstWhere('code', '5-10')['status'])->toBe('reserved');
+});
+
+it('drops a deleted unit on the next request', function () use ($get) {
+    $get();
+    Unit::firstWhere('code', '5-10')->delete();
+    $units = collect($get()->json('units'));
+    expect($units)->toHaveCount(119)->and($units->firstWhere('code', '5-10'))->toBeNull();
+});
+
+it('reflects a project change on the next request', function () use ($get) {
+    $get();
+    Project::current()->update(['full_pay_discount' => 7]);
+    $get()->assertJsonPath('installment.full_pay_discount', 7);
+});
+
+it('clears the cache only after the transaction commits', function () {
+    $key = 'inventory:'.Project::current()->slug;
+    Cache::put($key, ['sentinel' => true], 60);
+    DB::transaction(function () use ($key) {
+        Unit::firstWhere('code', '5-10')->update(['status' => UnitStatus::Reserved]);
+        expect(Cache::has($key))->toBeTrue();
+    });
+    expect(Cache::has($key))->toBeFalse();
 });

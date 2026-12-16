@@ -8,6 +8,7 @@ use App\Models\FloorRate;
 use App\Models\Project;
 use App\Models\Unit;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class InventorySnapshot
@@ -19,7 +20,10 @@ class InventorySnapshot
 
     public static function forget(Project $project): void
     {
-        Cache::forget(self::key($project));
+        $key = self::key($project);
+
+        // После коммита: иначе запрос между сбросом и коммитом закэширует старые данные.
+        DB::afterCommit(fn () => Cache::forget($key));
     }
 
     private static function key(Project $project): string
