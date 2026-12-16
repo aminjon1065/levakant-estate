@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Locked;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Facades\LogBatch;
 
@@ -42,6 +43,14 @@ class PricingSettings extends Page
 
     /** @var array<string, mixed>|null */
     public ?array $data = [];
+
+    /**
+     * Значения на момент загрузки формы: rates[ключ этажа] и terms.
+     *
+     * @var array{rates: array<string, ?int>, terms: array<string, mixed>}
+     */
+    #[Locked]
+    public array $snapshot = ['rates' => [], 'terms' => []];
 
     public static function canAccess(): bool
     {
@@ -78,6 +87,29 @@ class PricingSettings extends Page
         }
 
         $this->form->fill($fill);
+        $this->snapshot = ['rates' => $this->currentRates($floors), 'terms' => $this->currentTerms($project)];
+    }
+
+    /** @return array<string, ?int> ключ этажа => ставка (тип определяется этажом) */
+    private function currentRates($floors): array
+    {
+        $out = [];
+        foreach ($floors as $floor) {
+            $out[$floor->key] = $floor->rate($this->typeOf($floor));
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    private function currentTerms(Project $project): array
+    {
+        return [
+            'installment_down_min' => (int) $project->installment_down_min,
+            'installment_months' => array_values(array_map('intval', $project->installment_months ?? [])),
+            'full_pay_discount' => (int) $project->full_pay_discount,
+            'terrace_coef' => round((float) $project->terrace_coef, 3),
+        ];
     }
 
     /** @return \Illuminate\Support\Collection<int, Floor> сверху вниз */
@@ -180,30 +212,69 @@ class PricingSettings extends Page
         $state = $this->form->getState();
         $project = Project::current();
         $floors = $this->floors();
+        $snap = $this->snapshot;
 
-        // Желаемые ставки: сначала по этажам, затем группы перекрывают.
-        $desired = [];
+        // Правки ставок: только то, что отличается от снимка; группы всегда правят свои этажи.
+        $edits = [];
         foreach ($floors as $floor) {
-            $type = $this->typeOf($floor);
-            $bucket = $type === UnitType::Apartment ? 'rates_apartment' : 'rates_commercial';
+            $bucket = $this->typeOf($floor) === UnitType::Apartment ? 'rates_apartment' : 'rates_commercial';
             $value = $state[$bucket][$floor->key] ?? null;
-            $desired[$floor->id] = [$type, $value === null || $value === '' ? null : (int) $value];
+            $value = $value === null || $value === '' ? null : (int) $value;
+            if ($value !== ($snap['rates'][$floor->key] ?? null)) {
+                $edits[$floor->id] = $value;
+            }
         }
         foreach (self::GROUPS as $field => [$planKey]) {
             if (($state[$field] ?? null) === null || $state[$field] === '') {
                 continue;
             }
             foreach ($floors->where('plan_key', $planKey) as $floor) {
-                $desired[$floor->id] = [UnitType::Apartment, (int) $state[$field]];
+                $edits[$floor->id] = (int) $state[$field];
             }
         }
 
-        DB::transaction(function () use ($state, $project, $floors, $desired) {
+        $formTerms = [
+            'installment_down_min' => (int) $state['installment_down_min'],
+            'installment_months' => self::parseMonths((string) $state['installment_months']),
+            'full_pay_discount' => (int) $state['full_pay_discount'],
+            'terrace_coef' => round((float) $state['terrace_coef'], 3),
+        ];
+        $termEdits = array_filter(
+            $formTerms,
+            fn ($value, string $key) => $value != $snap['terms'][$key],
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        // Конфликт: правимое поле в базе уже не равно снимку — пока страница была открыта, его изменили.
+        $nowRates = $this->currentRates($floors);
+        $nowTerms = $this->currentTerms($project);
+        $conflict = false;
+        foreach ($floors as $floor) {
+            if (array_key_exists($floor->id, $edits) && $nowRates[$floor->key] !== ($snap['rates'][$floor->key] ?? null)) {
+                $conflict = true;
+            }
+        }
+        foreach ($termEdits as $key => $value) {
+            if ($nowTerms[$key] != $snap['terms'][$key]) {
+                $conflict = true;
+            }
+        }
+        if ($conflict) {
+            Notification::make()->title('Цены изменились, пока страница была открыта. Обновите страницу и повторите.')->danger()->send();
+
+            return;
+        }
+
+        DB::transaction(function () use ($project, $floors, $edits, $termEdits) {
             LogBatch::startBatch();
 
             try {
                 foreach ($floors as $floor) {
-                    [$type, $value] = $desired[$floor->id];
+                    if (! array_key_exists($floor->id, $edits)) {
+                        continue;
+                    }
+                    $value = $edits[$floor->id];
+                    $type = $this->typeOf($floor);
                     $row = FloorRate::query()->where('floor_id', $floor->id)->where('unit_type', $type->value)->first();
 
                     if ($row === null) {
@@ -220,13 +291,10 @@ class PricingSettings extends Page
                     }
                 }
 
-                $project->fill([
-                    'installment_down_min' => (int) $state['installment_down_min'],
-                    'installment_months' => self::parseMonths((string) $state['installment_months']),
-                    'full_pay_discount' => (int) $state['full_pay_discount'],
-                    'terrace_coef' => $state['terrace_coef'],
-                ]);
-                $project->save();
+                if ($termEdits !== []) {
+                    $project->fill($termEdits);
+                    $project->save();
+                }
             } finally {
                 LogBatch::endBatch();
             }

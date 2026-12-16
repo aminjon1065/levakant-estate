@@ -147,7 +147,7 @@ it('filters the journal to one bulk batch', function () use ($director) {
     $director();
     livewire(BulkPricing::class)
         ->fillForm(['floors' => Floor::whereIn('key', ['5'])->pluck('id')->all(), 'type' => 'apartment', 'mode' => 'percent', 'value' => 3])
-        ->callAction('apply');
+        ->callAction('preview')->callAction('apply');
     $batch = Activity::query()->whereNotNull('batch_uuid')->value('batch_uuid');
     $own = Activity::query()->whereNull('batch_uuid')->count();
     expect($batch)->not->toBeNull()->and($own)->toBeGreaterThan(0);
@@ -168,8 +168,82 @@ it('narrows the journal to a batch by clicking its badge', function () use ($dir
     $director();
     livewire(BulkPricing::class)
         ->fillForm(['floors' => Floor::whereIn('key', ['5'])->pluck('id')->all(), 'type' => 'apartment', 'mode' => 'percent', 'value' => 3])
-        ->callAction('apply');
+        ->callAction('preview')->callAction('apply');
     $record = Activity::query()->whereNotNull('batch_uuid')->first();
     $count = Activity::where('batch_uuid', $record->batch_uuid)->count();
     livewire(ListActivities::class)->callTableColumnAction('batch_uuid', $record)->assertCountTableRecords($count);
+});
+
+
+function logAt(string $when, array $attrs = []): Activity
+{
+    return Activity::query()->forceCreate(array_merge([
+        'log_name' => 'default', 'description' => 'updated', 'event' => 'updated',
+        'created_at' => $when, 'updated_at' => $when,
+    ], $attrs));
+}
+
+it('filters the journal by period in local time, inclusive', function () use ($director) {
+    $director();
+    Activity::query()->delete();
+    $late15 = logAt('2026-12-15 23:30:00');
+    $early16 = logAt('2026-12-16 00:10:00');
+    $late16 = logAt('2026-12-16 23:30:00');
+    $early17 = logAt('2026-12-17 00:10:00');
+    livewire(ListActivities::class)
+        ->filterTable('period', ['from' => '2026-12-16', 'until' => null])
+        ->assertCanSeeTableRecords([$early16, $late16, $early17])->assertCanNotSeeTableRecords([$late15]);
+    livewire(ListActivities::class)
+        ->filterTable('period', ['from' => null, 'until' => '2026-12-16'])
+        ->assertCanSeeTableRecords([$late15, $early16, $late16])->assertCanNotSeeTableRecords([$early17]);
+});
+
+it('filters the journal by object type', function () use ($director) {
+    $director();
+    Activity::query()->delete();
+    $project = logAt('2026-12-16 10:00:00', ['subject_type' => Project::class, 'subject_id' => Project::current()->id]);
+    $unit = logAt('2026-12-16 10:01:00', ['subject_type' => Unit::class, 'subject_id' => Unit::firstWhere('code', '5-10')->id]);
+    livewire(ListActivities::class)->filterTable('subject_type', (new Project)->getMorphClass())
+        ->assertCanSeeTableRecords([$project])->assertCanNotSeeTableRecords([$unit]);
+});
+
+it('filters the journal by user', function () use ($director) {
+    $director();
+    Activity::query()->delete();
+    $a = User::factory()->create();
+    $b = User::factory()->create();
+    $byA = logAt('2026-12-16 10:00:00', ['causer_type' => User::class, 'causer_id' => $a->id]);
+    $byB = logAt('2026-12-16 10:01:00', ['causer_type' => User::class, 'causer_id' => $b->id]);
+    livewire(ListActivities::class)->filterTable('causer_id', $a->id)
+        ->assertCanSeeTableRecords([$byA])->assertCanNotSeeTableRecords([$byB]);
+});
+
+it('offers apply only while a current preview exists', function () use ($director) {
+    $director();
+    $page = livewire(BulkPricing::class)
+        ->fillForm(['floors' => Floor::whereIn('key', ['5'])->pluck('id')->all(), 'type' => 'apartment', 'mode' => 'percent', 'value' => 3]);
+    $page->assertActionHidden('apply');
+    $page->callAction('preview')->assertActionVisible('apply');
+    $page->set('data.value', 4)->assertActionHidden('apply');
+});
+
+it('does not revert rates changed after the page was opened', function () use ($director) {
+    $director();
+    $page = livewire(PricingSettings::class);
+    Floor::firstWhere('key', '5')->rates()->where('unit_type', 'apartment')->first()->update(['rate_per_m2' => 5665]);
+    $page->set('data.full_pay_discount', 9)->call('save')->assertHasNoFormErrors();
+    expect(Floor::firstWhere('key', '5')->rate(UnitType::Apartment))->toBe(5665)
+        ->and(Project::current()->full_pay_discount)->toBe(9);
+});
+
+it('refuses to save a floor changed meanwhile', function () use ($director) {
+    $director();
+    $page = livewire(PricingSettings::class);
+    Floor::firstWhere('key', '5')->rates()->where('unit_type', 'apartment')->first()->update(['rate_per_m2' => 5665]);
+    Activity::query()->delete();
+    $page->set('data.rates_apartment.5', 5700)->set('data.full_pay_discount', 9)->call('save')
+        ->assertNotified('Цены изменились, пока страница была открыта. Обновите страницу и повторите.');
+    expect(Floor::firstWhere('key', '5')->rate(UnitType::Apartment))->toBe(5665)
+        ->and(Project::current()->full_pay_discount)->toBe(5)
+        ->and(Activity::count())->toBe(0);
 });

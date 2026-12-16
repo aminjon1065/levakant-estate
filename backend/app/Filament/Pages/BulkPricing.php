@@ -16,6 +16,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Livewire\Attributes\Locked;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
 
@@ -41,6 +42,7 @@ class BulkPricing extends Page
      *
      * @var array{rates: list<array{floor: string, old: string, new: string}>, units: list<array{code: string, old: string, new: string}>, count: int, oldTotal: string, newTotal: string}|null
      */
+    #[Locked]
     public ?array $preview = null;
 
     public static function canAccess(): bool
@@ -62,18 +64,18 @@ class BulkPricing extends Page
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->columns(2)->components([
-            Select::make('floors')->label('Этажи')->multiple()->required()
+            Select::make('floors')->label('Этажи')->multiple()->required()->live()
                 ->options(fn () => Floor::query()->where('project_id', Project::current()->id)
                     ->orderByDesc('level')->pluck('label', 'id')->all())
                 ->columnSpanFull(),
-            Select::make('type')->label('Тип помещений')->required()->native(false)
+            Select::make('type')->label('Тип помещений')->required()->native(false)->live()
                 ->options(['apartment' => 'Квартиры', 'commercial' => 'Коммерция']),
             Select::make('mode')->label('Режим')->required()->native(false)->live()
                 ->options(['percent' => '+/− %', 'rate' => 'Новая ставка']),
             TextInput::make('value')->label(fn (callable $get) => $get('mode') === 'rate' ? 'Новая ставка, сом./м²' : 'Изменение, %')
-                ->required()->numeric(),
+                ->required()->numeric()->live(onBlur: true),
             Toggle::make('include_custom')->label('Включая свои цены')
-                ->helperText('Только для режима «+/− %».')->inline(false),
+                ->helperText('Только для режима «+/− %».')->inline(false)->live(),
         ]);
     }
 
@@ -85,9 +87,26 @@ class BulkPricing extends Page
             Action::make('apply')->label('Применить')
                 ->requiresConfirmation()
                 ->modalHeading('Применить изменение цен?')
-                ->modalDescription('Цены будут пересчитаны по текущим ставкам; предпросмотр на экране не используется.')
+                ->modalDescription(fn () => $this->confirmationText())
+                ->visible(fn () => $this->preview !== null)
                 ->action(fn () => $this->runApply()),
         ];
+    }
+
+    private function confirmationText(): string
+    {
+        $d = $this->data;
+        $floors = Floor::query()->whereIn('id', $d['floors'] ?? [])->orderByDesc('level')->pluck('label')->implode(', ');
+        $type = ($d['type'] ?? null) === 'commercial' ? 'коммерция' : 'квартиры';
+        $change = ($d['mode'] ?? null) === 'rate'
+            ? 'новая ставка '.($d['value'] ?? '').' сом./м²'
+            : 'изменение '.($d['value'] ?? '').' %';
+        $custom = ! empty($d['include_custom']) ? 'да' : 'нет';
+        $p = $this->preview;
+
+        return "Этажи: {$floors}. Тип: {$type}. {$change}. Включая свои цены: {$custom}. "
+            .'Помещений: '.($p['count'] ?? 0).'. Было: '.($p['oldTotal'] ?? '—').' → стало: '.($p['newTotal'] ?? '—').'. '
+            .'Цены будут пересчитаны по текущим ставкам на момент применения.';
     }
 
     /** @throws InvalidArgumentException */
@@ -134,6 +153,12 @@ class BulkPricing extends Page
     private function runApply(): void
     {
         abort_unless(static::canAccess(), 403);
+
+        if ($this->preview === null) {
+            Notification::make()->title('Сначала сделайте предпросмотр')->danger()->send();
+
+            return;
+        }
 
         try {
             $result = app(BulkPriceChange::class)->apply($this->input(), auth()->user());

@@ -79,8 +79,8 @@ class ActivitiesTable
                         DatePicker::make('until')->label('По'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->where('created_at', '>=', Carbon::parse($d, 'Asia/Dushanbe')->startOfDay()->utc()))
-                        ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->where('created_at', '<=', Carbon::parse($d, 'Asia/Dushanbe')->endOfDay()->utc())))
+                        ->when($data['from'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '>=', Carbon::parse($d)->toDateString()))
+                        ->when($data['until'] ?? null, fn (Builder $q, $d) => $q->whereDate('created_at', '<=', Carbon::parse($d)->toDateString())))
                     ->indicateUsing(function (array $data): array {
                         $out = [];
                         if ($data['from'] ?? null) {
