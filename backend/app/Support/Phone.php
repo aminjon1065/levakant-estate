@@ -11,10 +11,14 @@ class Phone
         $plus = str_starts_with($raw, '+');
         $digits = preg_replace('/\D+/', '', $raw);
 
-        if (! $plus && str_starts_with($digits, '00')) {
+        if (str_starts_with($digits, '00')) {
             $digits = substr($digits, 2);
         } elseif (! $plus && strlen($digits) === 9) {
             $digits = '992'.$digits;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            return null;
         }
 
         if (str_starts_with($digits, '992') && strlen($digits) !== 12) {

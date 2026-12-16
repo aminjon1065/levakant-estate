@@ -12,6 +12,11 @@ it('normalizes phones', fn (string $raw, ?string $expected) => expect(Phone::nor
     ['+992 93 123 45', null],
     ['12345', null],
     ['телефон', null],
+    ['0931234567', null],
+    ['+0931234567', null],
+    ['+00992931234567', '+992931234567'],
+    ['+992 93 123 45 678', null],
+    ['1234567890123456', null],
 ]);
 
 it('formats and masks', function () {
