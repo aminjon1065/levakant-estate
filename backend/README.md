@@ -161,6 +161,12 @@ php artisan optimize
 4. Скопируйте файлы обратно в `backend/storage/app/public/`, выполните `php artisan storage:link` (если ссылки ещё нет), `php artisan optimize:clear`, `php artisan up`.
 5. Проверьте вход и шахматку. Если восстанавливаете на новом сервере — сначала шаги 2–3 развёртывания (без `ProjectSeeder` и `units:import`), `.env` перенесите с прежнего сервера (особенно `APP_KEY`).
 
+## Telegram-бот
+
+1. Создайте бота у @BotFather, впишите в `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (без @), `TELEGRAM_GROUP_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET` (любая длинная случайная строка).
+2. Зарегистрируйте вебхук: `php artisan telegram:webhook`.
+3. Руководитель и менеджер привязывают личный чат в админке: Telegram → Привязать.
+
 ## Журналы и диагностика
 
 - Журнал приложения: `storage/logs/laravel.log` (при `LOG_STACK=single`); ошибки сервера смотрите там. Уровень — `LOG_LEVEL`.

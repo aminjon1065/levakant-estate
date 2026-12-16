@@ -182,6 +182,12 @@ class ActivityPresenter
         if ($activity->event === 'password_changed') {
             return ['Пароль изменён'];
         }
+        if ($activity->event === 'telegram_linked') {
+            return ['Привязал Telegram'];
+        }
+        if ($activity->event === 'telegram_unlinked') {
+            return ['Отвязал Telegram'];
+        }
         if ($activity->event === 'buyers_changed' && $class === Deal::class) {
             return self::buyerLines($activity);
         }
