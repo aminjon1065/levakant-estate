@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    <style>.cb-custom{color:var(--warning-700)}.dark .cb-custom{color:var(--warning-400)}</style>
     @if ($allowed)
         <div style="display:flex; flex-wrap:wrap; gap:1rem; align-items:flex-end;">
             <label class="text-sm">
@@ -51,12 +52,17 @@
                         @if ($cell === null)
                             <div></div>
                         @else
-                            <a href="{{ $cell['url'] }}" data-code="{{ $cell['code'] }}" data-dim="{{ $cell['dim'] ? 1 : 0 }}"
+                            <a href="{{ $cell['url'] }}" data-code="{{ $cell['code'] }}" data-dim="{{ $cell['dim'] ? 1 : 0 }}" data-custom="{{ $cell['custom'] ? 1 : 0 }}"
                                title="{{ $cell['status'] }}"
                                class="text-xs"
                                style="display:block; min-width:6.5rem; padding:.375rem .5rem; border-radius:.5rem; text-decoration:none; color:inherit; border:1px solid var(--{{ $cell['color'] }}-500); background:color-mix(in oklab, var(--{{ $cell['color'] }}-500) 22%, transparent); opacity:{{ $cell['dim'] ? '.25' : '1' }};">
-                                <div class="font-semibold">{{ $cell['number'] }}</div>
-                                <div>{{ $cell['rooms'] }} · {{ $cell['area'] }} м²</div>
+                                <div class="font-semibold" style="display:flex; justify-content:space-between; gap:.25rem;">
+                                    <span>{{ $cell['number'] }}</span>
+                                    @if ($cell['custom'])
+                                        <span title="Своя цена" aria-label="Своя цена" class="cb-custom" style="line-height:1;">★</span>
+                                    @endif
+                                </div>
+                                <div style="white-space:nowrap;">{{ $cell['rooms'] }} · {{ $cell['area'] }} м²</div>
                                 <div>{{ \App\Support\Money::format($cell['price']) }}</div>
                             </a>
                         @endif

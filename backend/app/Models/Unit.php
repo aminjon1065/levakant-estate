@@ -46,6 +46,10 @@ class Unit extends Model
         static::saved(fn (Unit $unit) => InventorySnapshot::forget($unit->project));
         static::deleted(fn (Unit $unit) => InventorySnapshot::forget($unit->project));
         static::saving(function (Unit $unit) {
+            // Площадь для расчёта цены по умолчанию равна общей площади: ноль никогда не сохраняется.
+            if ((float) ($unit->price_area ?? 0) <= 0 && (float) ($unit->area ?? 0) > 0) {
+                $unit->price_area = $unit->area;
+            }
             $unit->price = app(PriceCalculator::class)->price($unit);
         });
     }

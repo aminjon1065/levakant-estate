@@ -69,3 +69,31 @@ it('redirects an admin from the start page to users', function () {
     $this->actingAs(User::factory()->create(['role' => Role::Admin]))
         ->get('/admin')->assertRedirect(UserResource::getUrl('index'));
 });
+
+it('falls back to defaults on array query parameters', function () {
+    $html = Livewire::withQueryParams(['type' => ['x'], 'rooms' => ['1'], 'status' => ['sold']])
+        ->test(Chessboard::class)->assertOk()->set('rooms', 4)->assertOk()->html();
+    expect(substr_count($html, 'data-code="'))->toBe(120)
+        ->and(substr_count($html, 'data-dim="1"'))->toBe(118);
+});
+
+it('marks units with a custom price', function () {
+    Unit::firstWhere('code', 'M-05')->update(['custom_price' => 500000]);
+    $html = livewire(Chessboard::class)->html();
+    expect(substr_count($html, 'data-custom="1"'))->toBe(1)
+        ->and($html)->toMatch('/data-code="M-05"[^>]*data-custom="1"/s')
+        ->and(substr_count($html, 'title="Своя цена"'))->toBe(1)
+        ->and($html)->toMatch('/data-code="M-08"[^>]*data-custom="0"/s');
+});
+
+it('formats the area with a comma and keeps the unit on the same line', function () {
+    $unit = Unit::firstWhere('code', 'M-05');
+    $unit->update(['area' => 82.48, 'price_area' => 82.48]);
+    $html = livewire(Chessboard::class)->html();
+    expect($html)->toContain("82,48\u{00A0}м²");
+});
+
+it('does not fail a real page request with array query parameters', function () {
+    $this->actingAs(User::factory()->withMfa()->create(['role' => Role::Director]));
+    $this->get('/admin?type[]=x&rooms[]=1&status[]=sold')->assertOk();
+});

@@ -73,7 +73,10 @@ class BulkPricing extends Page
             Select::make('mode')->label('Режим')->required()->native(false)->live()
                 ->options(['percent' => '+/− %', 'rate' => 'Новая ставка']),
             TextInput::make('value')->label(fn (callable $get) => $get('mode') === 'rate' ? 'Новая ставка, сом./м²' : 'Изменение, %')
-                ->required()->numeric()->live(onBlur: true),
+                ->required()->numeric()->live(onBlur: true)
+                // В режиме ставки — целое число не меньше 1 (0,4 округлилось бы до нуля).
+                ->integer(fn (callable $get): bool => $get('mode') === 'rate')
+                ->minValue(fn (callable $get): ?int => $get('mode') === 'rate' ? 1 : null),
             Toggle::make('include_custom')->label('Включая свои цены')
                 ->helperText('Только для режима «+/− %».')->inline(false)->live(),
         ]);
@@ -101,10 +104,11 @@ class BulkPricing extends Page
         $change = ($d['mode'] ?? null) === 'rate'
             ? 'новая ставка '.($d['value'] ?? '').' сом./м²'
             : 'изменение '.($d['value'] ?? '').' %';
-        $custom = ! empty($d['include_custom']) ? 'да' : 'нет';
+        $isRate = ($d['mode'] ?? null) === 'rate';
+        $custom = $isRate ? '' : ' Включая свои цены: '.(! empty($d['include_custom']) ? 'да' : 'нет').'.';
         $p = $this->preview;
 
-        return "Этажи: {$floors}. Тип: {$type}. {$change}. Включая свои цены: {$custom}. "
+        return "Этажи: {$floors}. Тип: {$type}. {$change}.{$custom} "
             .'Помещений: '.($p['count'] ?? 0).'. Было: '.($p['oldTotal'] ?? '—').' → стало: '.($p['newTotal'] ?? '—').'. '
             .'Цены будут пересчитаны по текущим ставкам на момент применения.';
     }

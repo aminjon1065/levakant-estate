@@ -11,7 +11,7 @@ Laravel 13 + Filament 5: админка продаж (шахматка, цены
 ```bash
 cd backend
 composer install
-cp .env.example .env
+cp .env.example .env            # в .env поставьте APP_ENV=local и APP_DEBUG=true (шаблон рассчитан на сервер)
 php artisan key:generate
 php artisan migrate
 php artisan db:seed --class=ProjectSeeder
@@ -19,6 +19,8 @@ php artisan units:import        # 18 планировок × этажи → по
 php artisan crm:user you@example.com --role=director   # спросит пароль
 php artisan test                # весь набор тестов (на MySQL, не на SQLite)
 ```
+
+Шаблон `.env.example` по умолчанию боевой (`APP_ENV=production`, `APP_DEBUG=false`), чтобы забытая правка не открыла посетителям ошибки. Для разработки замените на `local` и `true`: только в режиме `local` работает демо-наполнение. Тесты от `APP_ENV` в `.env` не зависят (`phpunit.xml` ставит `testing`).
 
 Адрес сайта lerd — в `APP_URL` файла `.env`; админка — `/admin`. Чтобы сайт показывал живое наличие, в корневом `.env` сайта укажите `PUBLIC_CRM_API=<APP_URL>` (см. корневой `README.md`).
 
@@ -36,10 +38,21 @@ Hostinger не держит постоянных процессов, поэто�
 
 ### 1. Подготовка
 
-1. Создайте поддомен для админки, например `crm.<домен>`, и укажите его корнем папку **`backend/public`** (а не корень репозитория).
+1. Создайте поддомен для админки, например `crm.<домен>`, и укажите его корнем папку **`backend/public`** (а не корень репозитория). Если Hostinger разрешает корнем поддомена только папку внутри `public_html`, используйте запасной вариант — см. «Если корень поддомена нельзя выбрать» ниже.
 2. В панели Hostinger выберите PHP не ниже **8.3** (Дополнительно → Конфигурация PHP). Расширения (по `composer check-platform-reqs --no-dev`): `ctype`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `json`, `libxml`, `mbstring`, `openssl`, `pcre`, `session`, `tokenizer`, `xmlreader`, `zip` (нужно резервным копиям), плюс `pdo_mysql` для базы.
 3. Создайте базу MySQL и пользователя. Из приложения база доступна по **`127.0.0.1:3306`** (адрес вида `srvNNNN.hstgr.io` нужен только для подключений снаружи).
 4. Выложите репозиторий на сервер (по SSH `git clone` в папку выше `public_html`, либо через Git в панели) и войдите по SSH.
+
+#### Если корень поддомена нельзя выбрать
+
+Репозиторий лежит выше `public_html` (например `~/retan/backend`), а поддомен смотрит в `~/domains/<домен>/public_html/crm` (папка поддомена). Сделайте так, чтобы эта папка вела на `backend/public`:
+
+```bash
+cd ~/domains/<домен>/public_html
+rmdir crm 2>/dev/null; ln -s ~/retan/backend/public crm     # символическая ссылка
+```
+
+Либо задайте поддомену корнем `backend/public` напрямую, если панель позволяет (Сайты → Поддомены → Папка). Проверка: `https://crm.<домен>/admin` показывает форму входа, `https://crm.<домен>/.env` и `https://crm.<домен>/composer.json` отвечают 404, а `https://crm.<домен>/api/v1/inventory` отдаёт JSON. Если `.env` открывается, поддомен смотрит не туда: исправьте до запуска. Если ссылка не работает (сервер не следует по ссылкам), оставьте копию `backend/public` в `public_html/crm` и в её `index.php` исправьте два пути (`../vendor/autoload.php` и `../bootstrap/app.php`) на путь к `backend`.
 
 ### 2. Проверка совместимости
 
@@ -59,7 +72,7 @@ composer check-platform-reqs --no-dev   # все строки должны бы�
 
 ```bash
 composer install --no-dev --optimize-autoloader
-cp .env.example .env
+cp .env.example .env            # в .env поставьте APP_ENV=local и APP_DEBUG=true (шаблон рассчитан на сервер)
 php artisan key:generate
 ```
 
@@ -135,6 +148,7 @@ php artisan optimize
 Копия — один zip: дамп базы и папка `storage/app/public` (планы лотов). Код хранится в git, `.env` в копию не попадает (храните его отдельно). Копия создаётся в 03:00, очистка идёт в 03:30 (`backup.cleanup` в `config/backup.php`). Хранение: все копии — 30 дней; после этого остаётся по одной копии в день ещё 16 дней, затем по одной в неделю 8 недель, по одной в месяц 4 месяца и по одной в год 2 года. Дополнительно общий размер копий на диске ограничен 5000 МБ: если он превышен, удаляются самые старые копии. Проверка свежести (`backup:monitor`) идёт каждый день в 09:00; если копии нет или она старше суток, письмо уходит на `BACKUP_NOTIFY_EMAIL` (пока адрес пуст, оповещений нет, поэтому задайте его до запуска).
 
 - Куда: диски из `BACKUP_DISKS` (через запятую). `local` — это `storage/app/private/Retan CRM/`; из интернета он недоступен (корень сайта — только `backend/public`). Копия на том же сервере не спасает от потери сервера, поэтому добавьте второй диск вне него: S3-совместимое хранилище (диск `s3` в `config/filesystems.php`, ключи `AWS_*` в `.env`), пример `BACKUP_DISKS=local,s3`.
+- Копия вне сервера (S3-совместимое хранилище: AWS S3, Backblaze B2, Cloudflare R2, Wasabi и др.; драйвер `league/flysystem-aws-s3-v3` уже установлен). Создайте бакет и ключ доступа с правом записи и чтения только в этот бакет, затем в `.env`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, для не-AWS провайдеров ещё `AWS_ENDPOINT` (адрес из панели провайдера, с `https://`) и при необходимости `AWS_USE_PATH_STYLE_ENDPOINT=true`, и `BACKUP_DISKS=local,s3`. Проверка при развёртывании: `php artisan config:clear && php artisan backup:run --only-to-disk=s3`, затем `php artisan backup:list` — в списке должен появиться диск `s3` со свежей копией (и файл виден в бакете).
 - Шифрование: задайте `BACKUP_ARCHIVE_PASSWORD` — архив будет зашифрован (AES-256). Храните пароль отдельно от сервера: потерянный пароль означает недоступную копию. Начиная с этапа 2 в копии будут данные клиентов, поэтому пароль стоит задать до запуска.
 - Уведомления: письмо об успехе или ошибке уходит на `BACKUP_NOTIFY_EMAIL` (нужны рабочие `MAIL_*`). Пока адрес пуст, письма не отправляются.
 - Вручную: `php artisan backup:run` (только база — `--only-db`), список — `php artisan backup:list`, проверка и очистка — `php artisan backup:monitor`, `php artisan backup:clean`.

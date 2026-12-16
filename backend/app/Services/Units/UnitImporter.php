@@ -58,6 +58,11 @@ class UnitImporter
 
                 $unit->fill($fields);
 
+                // Код не меняется никогда, а планировка за ним может уехать: сообщаем, чтобы заметили.
+                if ($unit->isDirty('layout_id')) {
+                    $report->layoutChanges[$unit->code] = [$unit->getOriginal('layout_id'), $unit->layout_id];
+                }
+
                 if ($unit->isDirty(array_keys($fields))) {
                     $unit->save();
                     $report->updated++;

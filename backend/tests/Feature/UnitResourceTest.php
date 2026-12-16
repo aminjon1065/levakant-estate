@@ -30,7 +30,7 @@ function makeLot(): Unit
         'project_id' => Project::current()->id,
         'floor_id' => Floor::firstWhere('key', '1')->id,
         'code' => '1-01', 'number' => '1-01', 'type' => 'commercial', 'position' => 1,
-        'area' => 50, 'price_area' => 0, 'deal_type' => 'sale_or_lease', 'status' => 'free',
+        'area' => 50, 'price_area' => 50, 'deal_type' => 'sale_or_lease', 'status' => 'free',
     ]);
 }
 
@@ -129,4 +129,37 @@ it('lets a director delete a free commercial lot but never an apartment', functi
 it('does not let managers delete lots', function () use ($as) {
     $as(Role::Manager);
     expect(auth()->user()->can('delete', makeLot()))->toBeFalse();
+});
+
+it('prices a lot created in the admin once a commercial rate is set', function () use ($as) {
+    $as(Role::Director);
+    $floor1 = Floor::firstWhere('key', '1');
+    livewire(CreateUnit::class)->fillForm(['floor_id' => $floor1->id, 'area' => 80.5, 'deal_type' => 'sale_or_lease'])
+        ->call('create')->assertHasNoFormErrors();
+    $lot = Unit::firstWhere('code', '1-01');
+    expect((float) $lot->price_area)->toBe(80.5);
+    $floor1->rates()->where('unit_type', 'commercial')->delete();
+    livewire(\App\Filament\Pages\PricingSettings::class)->fillForm(['rates_commercial' => ['1' => 9000]])->call('save')->assertHasNoFormErrors();
+    expect($lot->fresh()->price)->toBe((int) round(80.5 * 9000))->and($lot->fresh()->price)->not->toBe(0);
+});
+
+it('defaults a missing price area to the area on save', function () {
+    $lot = Unit::create([
+        'project_id' => Project::current()->id, 'floor_id' => Floor::firstWhere('key', '1')->id,
+        'code' => '1-01', 'number' => '1-01', 'type' => 'commercial', 'position' => 1,
+        'area' => 42, 'price_area' => 0, 'deal_type' => 'sale_or_lease', 'status' => 'free',
+    ]);
+    expect((float) $lot->fresh()->price_area)->toBe(42.0);
+});
+
+it('rejects an SVG plan upload for a lot', function () use ($as) {
+    $as(Role::Director);
+    $floor1 = Floor::firstWhere('key', '1')->id;
+    $svg = \Illuminate\Http\UploadedFile::fake()->createWithContent('plan.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    livewire(CreateUnit::class)->fillForm(['floor_id' => $floor1, 'area' => 50, 'plan_image' => $svg])
+        ->call('create')->assertHasFormErrors(['plan_image']);
+    expect(Unit::where('type', 'commercial')->count())->toBe(0);
+    $png = \Illuminate\Http\UploadedFile::fake()->image('plan.png', 100, 100);
+    livewire(CreateUnit::class)->fillForm(['floor_id' => $floor1, 'area' => 50, 'plan_image' => $png])
+        ->call('create')->assertHasNoFormErrors();
 });

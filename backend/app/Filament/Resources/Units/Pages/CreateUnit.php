@@ -33,7 +33,7 @@ class CreateUnit extends CreateRecord
                 'type' => UnitType::Commercial,
                 'position' => $position,
                 'area' => $data['area'],
-                'price_area' => 0,
+                'price_area' => $data['area'],
                 'terrace_area' => 0,
                 'deal_type' => $data['deal_type'] ?? 'sale_or_lease',
                 'custom_price' => $data['custom_price'] ?? null,

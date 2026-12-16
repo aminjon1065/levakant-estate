@@ -47,7 +47,7 @@ it('allows only the site origin', function () use ($get) {
 });
 
 it('limits request rate', function () use ($get) {
-    foreach (range(1, 60) as $_) $get()->assertOk();
+    foreach (range(1, 300) as $_) $get()->assertOk();
     $get()->assertStatus(429);
 });
 

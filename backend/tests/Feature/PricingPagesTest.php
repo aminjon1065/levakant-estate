@@ -247,3 +247,29 @@ it('refuses to save a floor changed meanwhile', function () use ($director) {
         ->and(Project::current()->full_pay_discount)->toBe(5)
         ->and(Activity::count())->toBe(0);
 });
+
+it('requires a whole rate of at least 1 in rate mode', function () use ($director) {
+    $director();
+    $floors = Floor::whereIn('key', ['5'])->pluck('id')->all();
+    livewire(BulkPricing::class)
+        ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'rate', 'value' => 0.4])
+        ->callAction('preview')->assertHasFormErrors(['value']);
+    livewire(BulkPricing::class)
+        ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'rate', 'value' => 5600])
+        ->callAction('preview')->assertHasNoFormErrors();
+    livewire(BulkPricing::class)
+        ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'percent', 'value' => 0.4])
+        ->callAction('preview')->assertHasNoFormErrors();
+});
+
+it('mentions custom prices in the confirmation only in percent mode', function () use ($director) {
+    $director();
+    $floors = Floor::whereIn('key', ['5'])->pluck('id')->all();
+    $text = fn ($page): string => (fn () => $this->confirmationText())->call($page->instance());
+    $percent = livewire(BulkPricing::class)
+        ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'percent', 'value' => 3])->callAction('preview');
+    expect($text($percent))->toContain('Включая свои цены: нет');
+    $rate = livewire(BulkPricing::class)
+        ->fillForm(['floors' => $floors, 'type' => 'apartment', 'mode' => 'rate', 'value' => 5600])->callAction('preview');
+    expect($text($rate))->toContain('новая ставка 5600')->not->toContain('Включая свои цены');
+});

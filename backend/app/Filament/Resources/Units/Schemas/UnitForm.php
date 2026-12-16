@@ -82,6 +82,8 @@ class UnitForm
                 ->disk('public')
                 ->directory('units/plans')
                 ->image()
+                // SVG не принимаем: он может нести скрипт и открывается с домена админки.
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                 ->maxSize(5120)
                 ->visible($isLot),
             Textarea::make('note')

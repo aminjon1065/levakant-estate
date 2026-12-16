@@ -33,6 +33,19 @@ it('backs up only the database and public storage and keeps the local disk priva
 });
 
 it('sends no backup notifications without a notify email', function () {
-    expect(env('BACKUP_NOTIFY_EMAIL'))->toBeEmpty()
-        ->and(collect(config('backup.notifications.notifications'))->flatten()->all())->toBe([]);
+    expect(collect(config('backup.notifications.notifications'))->flatten()->all())->toBe([]);
+});
+
+it('reads the backup disks list with spaces and an s3 disk with endpoint settings', function () {
+    $previous = $_SERVER['BACKUP_DISKS'] ?? null;
+    $_SERVER['BACKUP_DISKS'] = $_ENV['BACKUP_DISKS'] = ' local , s3 ';
+    try {
+        $config = require config_path('backup.php');
+    } finally {
+        $_SERVER['BACKUP_DISKS'] = $_ENV['BACKUP_DISKS'] = $previous;
+    }
+    expect($config['backup']['destination']['disks'])->toBe(['local', 's3'])
+        ->and($config['monitor_backups'][0]['disks'])->toBe(['local', 's3'])
+        ->and(config('filesystems.disks.s3'))->toHaveKeys(['endpoint', 'use_path_style_endpoint', 'bucket', 'key', 'secret'])
+        ->and(class_exists(\League\Flysystem\AwsS3V3\AwsS3V3Adapter::class))->toBeTrue();
 });

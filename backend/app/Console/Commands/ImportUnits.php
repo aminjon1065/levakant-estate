@@ -54,6 +54,12 @@ class ImportUnits extends Command
         $this->line("Создано: {$report->created}");
         $this->line("Обновлено: {$report->updated}");
         $this->line("Без изменений: {$report->unchanged}");
+        foreach ($report->layoutChanges as $code => [$from, $to]) {
+            $this->warn("{$code}: планировка {$from} → {$to}");
+        }
+        if ($report->layoutChanges) {
+            $this->line('Сменили планировку: '.count($report->layoutChanges));
+        }
         if ($report->missing) {
             $this->line('Нет в файле (не удалены): '.implode(', ', $report->missing));
         }

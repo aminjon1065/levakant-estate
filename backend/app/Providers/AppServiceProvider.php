@@ -32,6 +32,6 @@ class AppServiceProvider extends ServiceProvider
             ),
         ]);
 
-        RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('public-api', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
     }
 }

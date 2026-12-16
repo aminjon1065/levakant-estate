@@ -6,3 +6,7 @@ it('serves the admin login in Russian, Dushanbe time', function () {
         ->and(config('app.timezone'))->toBe('Asia/Dushanbe')
         ->and(config('database.default'))->toBe('mysql');
 });
+
+it('redirects the site root to the admin', function () {
+    $this->get('/')->assertRedirect('/admin');
+});

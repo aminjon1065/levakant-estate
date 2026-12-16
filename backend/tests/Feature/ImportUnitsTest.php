@@ -58,3 +58,24 @@ it('rejects unknown floors atomically', function () use ($import) {
 it('runs as a command', function () {
     $this->artisan('units:import')->expectsOutputToContain('Создано: 120')->assertSuccessful();
 });
+
+it('reports a unit code that moves to another layout', function () use ($import) {
+    $import($this->rows);
+    $old = Unit::firstWhere('code', '5-10')->layout_id;
+    $rows = collect($this->rows)->map(fn ($r) => $r['code'] === '5-10' ? [...$r, 'layout' => 'zz999'] : $r)->all();
+    $r = $import($rows);
+    expect($r->layoutChanges)->toBe(['5-10' => [$old, 'zz999']])
+        ->and($import($rows)->layoutChanges)->toBe([]);
+});
+
+it('prints a warning for every layout change in the command', function () use ($import) {
+    $import($this->rows);
+    $old = Unit::firstWhere('code', '5-10')->layout_id;
+    $file = tempnam(sys_get_temp_dir(), 'units').'.json';
+    file_put_contents($file, json_encode(collect($this->rows)->map(fn ($r) => $r['code'] === '5-10' ? [...$r, 'layout' => 'zz999'] : $r)->all()));
+    $this->artisan('units:import', ['path' => $file])
+        ->expectsOutputToContain("5-10: планировка {$old} → zz999")
+        ->expectsOutputToContain('Сменили планировку: 1')
+        ->assertSuccessful();
+    unlink($file);
+});

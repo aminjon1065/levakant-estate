@@ -8,6 +8,8 @@ use App\Filament\Resources\Units\Schemas\UnitHistory;
 use App\Models\FloorRate;
 use App\Models\Project;
 use App\Models\Unit;
+use App\Models\User;
+use App\Enums\Role;
 use App\Support\FloorName;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -23,6 +25,12 @@ class ActivityPresenter
         'terrace_coef' => 'Коэффициент террасы',
     ];
 
+    private const USER_LABELS = [
+        'name' => 'Имя',
+        'email' => 'Электронная почта',
+        'role' => 'Роль',
+    ];
+
     /** @return array<class-string, string> */
     public static function typeLabels(): array
     {
@@ -30,6 +38,7 @@ class ActivityPresenter
             Unit::class => 'Помещение',
             FloorRate::class => 'Ставка',
             Project::class => 'Условия рассрочки',
+            User::class => 'Пользователь',
         ];
     }
 
@@ -44,6 +53,10 @@ class ActivityPresenter
     {
         $class = self::subjectClass($activity);
         $subject = $activity->subject;
+
+        if ($subject instanceof User) {
+            return 'Пользователь '.$subject->name;
+        }
 
         if ($subject instanceof Unit) {
             return ($subject->type === UnitType::Commercial ? 'Помещение' : 'Квартира').' '.$subject->code;
@@ -71,6 +84,9 @@ class ActivityPresenter
 
             return ["Статус: {$from} → {$to}"];
         }
+        if ($activity->event === 'password_changed') {
+            return ['Пароль изменён'];
+        }
         if ($activity->event === 'created' && $class === Unit::class) {
             return ['Создано'];
         }
@@ -85,6 +101,7 @@ class ActivityPresenter
                 Unit::class => UnitHistory::LABELS[$field] ?? null,
                 FloorRate::class => $field === 'rate_per_m2' ? 'Ставка, сом./м²' : null,
                 Project::class => self::PROJECT_LABELS[$field] ?? null,
+                User::class => self::USER_LABELS[$field] ?? null,
                 default => null,
             };
             if ($label === null || ($skipStatus && $field === 'status')) {
@@ -110,6 +127,7 @@ class ActivityPresenter
             Unit::class => UnitHistory::value($field, $value),
             FloorRate::class => Money::format($value === null ? null : (int) $value),
             Project::class => self::projectValue($field, $value),
+            User::class => $field === 'role' ? (Role::tryFrom((string) $value)?->label() ?? '—') : (string) ($value ?? '—'),
             default => (string) ($value ?? '—'),
         };
     }
