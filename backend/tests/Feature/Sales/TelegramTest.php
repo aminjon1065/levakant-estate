@@ -145,3 +145,14 @@ it('routes contact reminders without leaking the phone to the group', function (
     ContactDue::dispatch(clientWith('+992931234569'));
     Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group' && str_contains($j->html, '+992 93 123 45 69'));
 });
+
+it('sends a blocked owner\'s contact reminder to the group with the phone masked', function () {
+    Queue::fake();
+    $blocked = manager('В');
+    $blocked->forceFill(['telegram_chat_id' => '555', 'blocked_at' => now()])->save();
+
+    ContactDue::dispatch(clientWith('+992931234567', $blocked));
+
+    Queue::assertNotPushed(SendTelegram::class, fn ($j) => str_starts_with($j->recipient, 'user'));
+    Queue::assertPushed(SendTelegram::class, fn ($j) => $j->recipient === 'group' && str_contains($j->html, '••• •• 67') && ! str_contains($j->html, '123 45 67'));
+});

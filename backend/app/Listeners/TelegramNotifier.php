@@ -83,9 +83,10 @@ class TelegramNotifier
             $owner = $client->manager;
 
             // Телефон чужого клиента в группу не попадает: полный номер только владельцу в личный чат.
+            // У сотрудника с закрытым доступом личного чата нет (SendTelegram ему не пишет) — как у непривязанного.
             if ($owner === null) {
                 $this->queue('group', TelegramMessages::contactDue($client, false));
-            } elseif (filled($owner->telegram_chat_id)) {
+            } elseif (filled($owner->telegram_chat_id) && ! $owner->isBlocked()) {
                 $this->queue("user-only:{$owner->id}", TelegramMessages::contactDue($client, false));
             } else {
                 $this->queue('group', TelegramMessages::contactDue($client, true));
