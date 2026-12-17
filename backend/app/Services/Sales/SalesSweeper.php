@@ -12,6 +12,8 @@ use App\Exceptions\ActionRefused;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Services\Bookings\BookingService;
+use Closure;
+use Throwable;
 
 /** Запускается планировщиком: снимает истёкшие брони и поднимает события-напоминания (каждое — один раз). */
 class SalesSweeper
@@ -39,13 +41,11 @@ class SalesSweeper
             ->get();
 
         foreach ($candidates as $booking) {
-            try {
+            $this->safely(function () use ($booking, &$count) {
                 $this->bookings->expire($booking);
-            } catch (ActionRefused) {
-                continue;
-            }
-            $count++;
-            BookingExpired::dispatch($booking);
+                $count++;
+                BookingExpired::dispatch($booking);
+            });
         }
 
         return $count;
@@ -61,10 +61,12 @@ class SalesSweeper
             ->get();
 
         foreach ($candidates as $booking) {
-            if ($this->claim(Booking::whereKey($booking->id), 'decide_notified_at')) {
-                $count++;
-                BookingNeedsDecision::dispatch($booking);
-            }
+            $this->safely(function () use ($booking, &$count) {
+                if ($this->claim(Booking::whereKey($booking->id), 'decide_notified_at')) {
+                    BookingNeedsDecision::dispatch($booking);
+                    $count++;
+                }
+            });
         }
 
         return $count;
@@ -80,10 +82,12 @@ class SalesSweeper
             ->get();
 
         foreach ($candidates as $booking) {
-            if ($this->claim(Booking::whereKey($booking->id), 'reminded_at')) {
-                $count++;
-                BookingEndingSoon::dispatch($booking);
-            }
+            $this->safely(function () use ($booking, &$count) {
+                if ($this->claim(Booking::whereKey($booking->id), 'reminded_at')) {
+                    BookingEndingSoon::dispatch($booking);
+                    $count++;
+                }
+            });
         }
 
         return $count;
@@ -98,14 +102,31 @@ class SalesSweeper
             ->get();
 
         foreach ($candidates as $client) {
-            // Запросом, не save(): сохранение модели сбросило бы отметку и попало бы в журнал.
-            if ($this->claim(Client::whereKey($client->id)->whereNull('erased_at'), 'contact_reminded_at')) {
-                $count++;
-                ContactDue::dispatch($client);
-            }
+            $this->safely(function () use ($client, &$count) {
+                // Запросом, не save(): сохранение модели сбросило бы отметку и попало бы в журнал.
+                if ($this->claim(Client::whereKey($client->id)->whereNull('erased_at'), 'contact_reminded_at')) {
+                    ContactDue::dispatch($client);
+                    $count++;
+                }
+            });
         }
 
         return $count;
+    }
+
+    /**
+     * Сбой одной записи не останавливает обход: отказ правила продаж — пропуск (запись успела измениться),
+     * любая другая ошибка уходит в лог через report(), а обход продолжается со следующей записи.
+     */
+    private function safely(Closure $step): void
+    {
+        try {
+            $step();
+        } catch (ActionRefused) {
+            // Бронь изменилась между выборкой и блокировкой — следующий запуск увидит её как есть.
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /** Атомарно занимает отметку «уже сообщили»: true получает только один из пересекающихся запусков. */
