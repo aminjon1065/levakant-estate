@@ -10,9 +10,9 @@ use App\Models\Project;
 use App\Models\Unit;
 use App\Support\FloorName;
 use BackedEnum;
-use Illuminate\Database\Eloquent\Collection;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Url;
 
 class Chessboard extends Page

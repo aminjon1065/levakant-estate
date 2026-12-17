@@ -12,12 +12,12 @@ use Closure;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Livewire\Attributes\Locked;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Spatie\Activitylog\Facades\LogBatch;
 
 class PricingSettings extends Page
@@ -118,7 +118,7 @@ class PricingSettings extends Page
         ];
     }
 
-    /** @return \Illuminate\Support\Collection<int, Floor> сверху вниз */
+    /** @return Collection<int, Floor> сверху вниз */
     private function floors()
     {
         return Floor::query()->where('project_id', Project::current()->id)->orderByDesc('level')->get();

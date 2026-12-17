@@ -174,7 +174,6 @@ it('narrows the journal to a batch by clicking its badge', function () use ($dir
     livewire(ListActivities::class)->callTableColumnAction('batch_uuid', $record)->assertCountTableRecords($count);
 });
 
-
 function logAt(string $when, array $attrs = []): Activity
 {
     return Activity::query()->forceCreate(array_merge([

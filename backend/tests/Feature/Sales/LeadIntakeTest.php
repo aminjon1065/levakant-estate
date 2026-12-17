@@ -4,7 +4,12 @@ use App\Enums\LeadSource;
 use App\Enums\LeadStatus;
 use App\Enums\LeadType;
 use App\Events\LeadReceived;
+use App\Exceptions\ActionRefused;
+use App\Models\Client;
+use App\Models\Lead;
 use App\Models\WaClick;
+use App\Services\Clients\ClientDirectory;
+use App\Services\Clients\ClientEraser;
 use App\Services\Leads\LeadIntake;
 use Illuminate\Support\Facades\Event;
 use Spatie\Activitylog\Models\Activity;
@@ -49,7 +54,7 @@ it('keeps personal data out of the lead journal', function () {
 it('refuses a manual lead with a number that has no country code', function () {
     expect(fn () => app(LeadIntake::class)->manual(['phone' => '916 123 45 67', 'type' => LeadType::Callback,
         'source' => LeadSource::Call], manager()))
-        ->toThrow(App\Exceptions\ActionRefused::class, 'укажите его с кодом страны');
+        ->toThrow(ActionRefused::class, 'укажите его с кодом страны');
     $lead = app(LeadIntake::class)->manual(['phone' => '8 916 123 45 67', 'type' => LeadType::Callback,
         'source' => LeadSource::Call], manager());
     expect($lead->phone)->toBe('+79161234567');
@@ -58,16 +63,16 @@ it('refuses a manual lead with a number that has no country code', function () {
 /** Удаление по просьбе проходит ровно между поиском клиента по номеру и его блокировкой. */
 function eraseRightAfterFind(): void
 {
-    app()->instance(App\Services\Clients\ClientDirectory::class, new class extends App\Services\Clients\ClientDirectory
+    app()->instance(ClientDirectory::class, new class extends ClientDirectory
     {
         private bool $erased = false;
 
-        public function findOrCreate(string $phone, string $name, ?LeadSource $source, bool $lock = false): App\Models\Client
+        public function findOrCreate(string $phone, string $name, ?LeadSource $source, bool $lock = false): Client
         {
             $client = parent::findOrCreate($phone, $name, $source, $lock);
             if (! $this->erased) {
                 $this->erased = true;
-                app(App\Services\Clients\ClientEraser::class)->erase($client, director());
+                app(ClientEraser::class)->erase($client, director());
             }
 
             return $client;
@@ -110,10 +115,10 @@ it('refuses a manual lead assigned to someone who is not a manager or whose acce
     $blocked->forceFill(['blocked_at' => now()])->save();
     $data = fn (int $id) => ['phone' => '+992931234567', 'type' => LeadType::Callback, 'source' => LeadSource::Call, 'manager_id' => $id];
 
-    expect(fn () => app(LeadIntake::class)->manual($data($blocked->id), $d))->toThrow(App\Exceptions\ActionRefused::class, 'закрыт доступ');
-    expect(fn () => app(LeadIntake::class)->manual($data($d->id), $d))->toThrow(App\Exceptions\ActionRefused::class, 'только менеджер');
-    expect(fn () => app(LeadIntake::class)->manual($data(999999), $d))->toThrow(App\Exceptions\ActionRefused::class, 'только менеджер');
-    expect(App\Models\Lead::count())->toBe(0)->and(App\Models\Client::count())->toBe(0);
+    expect(fn () => app(LeadIntake::class)->manual($data($blocked->id), $d))->toThrow(ActionRefused::class, 'закрыт доступ');
+    expect(fn () => app(LeadIntake::class)->manual($data($d->id), $d))->toThrow(ActionRefused::class, 'только менеджер');
+    expect(fn () => app(LeadIntake::class)->manual($data(999999), $d))->toThrow(ActionRefused::class, 'только менеджер');
+    expect(Lead::count())->toBe(0)->and(Client::count())->toBe(0);
 
     $ok = manager('Алишер');
     expect(app(LeadIntake::class)->manual($data($ok->id), $d)->client->manager_id)->toBe($ok->id);

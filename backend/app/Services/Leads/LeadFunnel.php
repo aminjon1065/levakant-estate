@@ -2,12 +2,12 @@
 
 namespace App\Services\Leads;
 
+use App\Enums\BookingStatus;
+use App\Enums\DealStatus;
 use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Enums\Role;
 use App\Exceptions\ActionRefused;
-use App\Enums\BookingStatus;
-use App\Enums\DealStatus;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Deal;

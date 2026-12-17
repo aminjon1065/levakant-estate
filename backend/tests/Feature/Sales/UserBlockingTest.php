@@ -1,16 +1,25 @@
 <?php
 
 use App\Enums\Role;
+use App\Filament\Resources\Activities\ActivityPresenter;
+use App\Filament\Resources\Clients\Schemas\ClientTimeline;
+use App\Filament\Resources\Leads\Pages\ListLeads;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Jobs\SendTelegram;
 use App\Models\Deal;
 use App\Models\User;
+use App\Services\Leads\LeadIntake;
+use App\Services\Tasks\TodayTasks;
+use App\Services\Telegram\TelegramClient;
+use App\Services\Telegram\TelegramLinker;
+use App\Services\UserBlocker;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Livewire\livewire;
@@ -96,10 +105,10 @@ it('treats a blocked user as having no telegram chat', function () {
     $m = manager();
     $m->forceFill(['telegram_chat_id' => '555', 'blocked_at' => now()])->save();
 
-    (new SendTelegram('user-only:'.$m->id, 'x'))->handle(app(App\Services\Telegram\TelegramClient::class));
+    (new SendTelegram('user-only:'.$m->id, 'x'))->handle(app(TelegramClient::class));
     Http::assertNothingSent();
 
-    (new SendTelegram('user:'.$m->id, 'x'))->handle(app(App\Services\Telegram\TelegramClient::class));
+    (new SendTelegram('user:'.$m->id, 'x'))->handle(app(TelegramClient::class));
     Http::assertSent(fn ($r) => $r['chat_id'] === '-100');
 });
 
@@ -110,7 +119,7 @@ it('skips blocked directors when sending to directors', function () {
     $active = director();
     $active->forceFill(['telegram_chat_id' => '222'])->save();
 
-    (new SendTelegram('directors', 'x'))->handle(app(App\Services\Telegram\TelegramClient::class));
+    (new SendTelegram('directors', 'x'))->handle(app(TelegramClient::class));
     Http::assertSent(fn ($r) => $r['chat_id'] === '222');
     Http::assertNotSent(fn ($r) => $r['chat_id'] === '111');
 });
@@ -118,25 +127,25 @@ it('skips blocked directors when sending to directors', function () {
 it('presents the access events in Russian', function () {
     $m = manager();
     $this->actingAs(director());
-    app(App\Services\UserBlocker::class)->block($m);
-    app(App\Services\UserBlocker::class)->unblock($m);
+    app(UserBlocker::class)->block($m);
+    app(UserBlocker::class)->unblock($m);
 
-    expect(App\Filament\Resources\Activities\ActivityPresenter::changes(Activity::where('event', 'blocked')->first()))->toBe(['Закрыл доступ'])
-        ->and(App\Filament\Resources\Activities\ActivityPresenter::changes(Activity::where('event', 'unblocked')->first()))->toBe(['Открыл доступ']);
+    expect(ActivityPresenter::changes(Activity::where('event', 'blocked')->first()))->toBe(['Закрыл доступ'])
+        ->and(ActivityPresenter::changes(Activity::where('event', 'unblocked')->first()))->toBe(['Открыл доступ']);
 });
 
 it('clears a pending link on block and refuses to complete it', function () {
     $m = manager();
     $this->actingAs(director());
-    $code = Illuminate\Support\Str::after(app(App\Services\Telegram\TelegramLinker::class)->start($m), 'start=');
-    app(App\Services\UserBlocker::class)->block($m);
+    $code = Str::after(app(TelegramLinker::class)->start($m), 'start=');
+    app(UserBlocker::class)->block($m);
     expect($m->fresh()->telegram_link_hash)->toBeNull()->and($m->fresh()->telegram_link_expires_at)->toBeNull();
 
     // Ссылка, выданная до блокировки и сохранённая у себя, тоже не работает.
     $m2 = manager();
-    $code2 = Illuminate\Support\Str::after(app(App\Services\Telegram\TelegramLinker::class)->start($m2), 'start=');
+    $code2 = Str::after(app(TelegramLinker::class)->start($m2), 'start=');
     $m2->forceFill(['blocked_at' => now()])->save();
-    expect(app(App\Services\Telegram\TelegramLinker::class)->complete($code2, '999'))->toBeNull()
+    expect(app(TelegramLinker::class)->complete($code2, '999'))->toBeNull()
         ->and($m2->fresh()->telegram_chat_id)->toBeNull();
 });
 
@@ -174,7 +183,7 @@ it('releases the blocked manager\'s clients with one journal entry each, and unb
     $c = clientWith('+992931234563', $other);
     $this->actingAs($d);
 
-    app(App\Services\UserBlocker::class)->block($m);
+    app(UserBlocker::class)->block($m);
 
     expect($a->fresh()->manager_id)->toBeNull()->and($b->fresh()->manager_id)->toBeNull()
         ->and($c->fresh()->manager_id)->toBe($other->id);
@@ -182,13 +191,13 @@ it('releases the blocked manager\'s clients with one journal entry each, and unb
     expect($released->pluck('subject_id')->all())->toBe([$a->id, $b->id])
         ->and($released->pluck('causer_id')->unique()->all())->toBe([$d->id])
         ->and(Activity::forSubject($a)->where('event', 'updated')->exists())->toBeFalse()
-        ->and(App\Filament\Resources\Activities\ActivityPresenter::changes($released->first()))
+        ->and(ActivityPresenter::changes($released->first()))
         ->toBe(['Ответственный снят: доступ сотрудника закрыт']);
-    $timeline = App\Filament\Resources\Clients\Schemas\ClientTimeline::entries($a->fresh(), $d);
+    $timeline = ClientTimeline::entries($a->fresh(), $d);
     expect($timeline[0]['lines'])->toBe(['Ответственный снят: доступ сотрудника закрыт'])
         ->and($timeline[0]['who'])->toBe($d->name);
 
-    app(App\Services\UserBlocker::class)->unblock($m);
+    app(UserBlocker::class)->unblock($m);
     expect($a->fresh()->manager_id)->toBeNull()->and($b->fresh()->manager_id)->toBeNull();
 });
 
@@ -197,15 +206,15 @@ it('puts a new site lead of a released client in another manager\'s unassigned l
     $m = manager('Иван');
     $client = clientWith('+992931234567', $m);
     $this->actingAs(director());
-    app(App\Services\UserBlocker::class)->block($m);
+    app(UserBlocker::class)->block($m);
 
-    $lead = app(App\Services\Leads\LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '+992931234567']);
+    $lead = app(LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '+992931234567']);
     expect($lead->client_id)->toBe($client->id);
 
     $other = manager('Алишер');
-    expect(app(App\Services\Tasks\TodayTasks::class)->for($other)['unassigned']->pluck('id')->all())->toBe([$lead->id]);
+    expect(app(TodayTasks::class)->for($other)['unassigned']->pluck('id')->all())->toBe([$lead->id]);
 
     $this->actingAs($other);
-    livewire(App\Filament\Resources\Leads\Pages\ListLeads::class)->callAction(TestAction::make('take')->table($lead));
+    livewire(ListLeads::class)->callAction(TestAction::make('take')->table($lead));
     expect($client->fresh()->manager_id)->toBe($other->id);
 });

@@ -8,10 +8,9 @@ use App\Enums\LeadType;
 use App\Enums\LostReason;
 use App\Enums\UnitStatus;
 
-it('maps leased to sold for the public', fn () =>
-    expect(UnitStatus::Leased->public())->toBe('sold')
-        ->and(UnitStatus::Free->public())->toBe('free')
-        ->and(UnitStatus::Free->label())->toBe('Свободно'));
+it('maps leased to sold for the public', fn () => expect(UnitStatus::Leased->public())->toBe('sold')
+    ->and(UnitStatus::Free->public())->toBe('free')
+    ->and(UnitStatus::Free->label())->toBe('Свободно'));
 
 it('labels sales enums in Russian', function () {
     expect(LeadType::Prices->label())->toBe('Прислать цены и планировки')

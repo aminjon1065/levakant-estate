@@ -12,6 +12,7 @@ use App\Enums\LeadStatus;
 use App\Enums\LeadType;
 use App\Enums\LostReason;
 use App\Enums\PaymentMethod;
+use App\Enums\Role;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
 use App\Filament\Resources\Units\Schemas\UnitHistory;
@@ -23,7 +24,6 @@ use App\Models\Lead;
 use App\Models\Project;
 use App\Models\Unit;
 use App\Models\User;
-use App\Enums\Role;
 use App\Support\FloorName;
 use App\Support\Money;
 use App\Support\Phone;
@@ -299,6 +299,7 @@ class ActivityPresenter
         if (in_array($field, ['deposit_date', 'deal_date', 'lease_from', 'lease_to'], true) && $value !== null && $value !== '') {
             return Carbon::parse($value)->timezone('Asia/Dushanbe')->format('d.m.Y');
         }
+
         return $value === null || $value === '' ? '—' : (string) $value;
     }
 

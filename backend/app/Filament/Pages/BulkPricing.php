@@ -16,9 +16,9 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
-use Livewire\Attributes\Locked;
 use Filament\Support\Icons\Heroicon;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 
 class BulkPricing extends Page
 {

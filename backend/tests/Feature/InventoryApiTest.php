@@ -6,9 +6,9 @@ use App\Models\Floor;
 use App\Models\Project;
 use App\Models\Unit;
 use App\Services\Units\UnitImporter;
+use Database\Seeders\ProjectSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Database\Seeders\ProjectSeeder;
 
 beforeEach(function () {
     $this->seed(ProjectSeeder::class);
@@ -47,7 +47,9 @@ it('allows only the site origin', function () use ($get) {
 });
 
 it('limits request rate', function () use ($get) {
-    foreach (range(1, 300) as $_) $get()->assertOk();
+    foreach (range(1, 300) as $_) {
+        $get()->assertOk();
+    }
     $get()->assertStatus(429);
 });
 

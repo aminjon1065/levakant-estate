@@ -6,6 +6,7 @@ use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use Database\Seeders\DemoUsersSeeder;
 use Filament\Actions\DeleteAction;
 
 use function Pest\Livewire\livewire;
@@ -149,6 +150,6 @@ it('does not let a director bulk-delete themself', function () {
 
 it('does not seed demo users outside local', function () {
     $this->app['env'] = 'production';
-    (new \Database\Seeders\DemoUsersSeeder)->run();
+    (new DemoUsersSeeder)->run();
     expect(User::count())->toBe(0);
 });

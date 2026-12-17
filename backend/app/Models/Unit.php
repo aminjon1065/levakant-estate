@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use App\Services\Inventory\InventorySnapshot;
 use App\Enums\DealType;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
+use App\Services\Inventory\InventorySnapshot;
+use App\Services\Pricing\PriceCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
-use App\Services\Pricing\PriceCalculator;
 
 class Unit extends Model
 {

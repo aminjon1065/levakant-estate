@@ -3,9 +3,13 @@
 use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Exceptions\ActionRefused;
+use App\Filament\Resources\Activities\ActivityPresenter;
 use App\Models\Lead;
 use App\Services\Clients\ClientDirectory;
 use App\Services\Leads\LeadFunnel;
+use App\Support\SalesAccess;
+use Illuminate\Support\Carbon;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(fn () => seedSales());
 
@@ -57,7 +61,7 @@ it('shows lead journal values through labels', function () {
     $m = manager();
     $lead = Lead::factory()->for(clientWith(manager: $m))->create(['status' => LeadStatus::InProgress]);
     app(LeadFunnel::class)->move($lead, LeadStatus::Lost, $m, ['lost_reason' => LostReason::Expensive]);
-    $lines = \App\Filament\Resources\Activities\ActivityPresenter::changes(\Spatie\Activitylog\Models\Activity::forSubject($lead)->latest('id')->first());
+    $lines = ActivityPresenter::changes(Activity::forSubject($lead)->latest('id')->first());
     expect($lines)->toContain('Статус: В работе → Отказ')->toContain('Причина отказа: — → Дорого');
 });
 
@@ -65,15 +69,15 @@ it('denies erased clients to everyone', function () {
     $m = manager();
     $client = clientWith(manager: $m);
     $client->update(['erased_at' => now()]);
-    expect(\App\Support\SalesAccess::canWorkClient($m, $client))->toBeFalse()
-        ->and(\App\Support\SalesAccess::canWorkClient(director(), $client))->toBeFalse();
+    expect(SalesAccess::canWorkClient($m, $client))->toBeFalse()
+        ->and(SalesAccess::canWorkClient(director(), $client))->toBeFalse();
 });
 
 it('shows showing dates in Dushanbe time in the journal', function () {
     $m = manager();
     $lead = Lead::factory()->for(clientWith(manager: $m))->create(['status' => LeadStatus::InProgress]);
-    app(LeadFunnel::class)->move($lead, LeadStatus::Showing, $m, ['showing_at' => \Illuminate\Support\Carbon::parse('2026-12-20 15:00', 'Asia/Dushanbe')]);
-    $lines = \App\Filament\Resources\Activities\ActivityPresenter::changes(\Spatie\Activitylog\Models\Activity::forSubject($lead)->latest('id')->first());
+    app(LeadFunnel::class)->move($lead, LeadStatus::Showing, $m, ['showing_at' => Carbon::parse('2026-12-20 15:00', 'Asia/Dushanbe')]);
+    $lines = ActivityPresenter::changes(Activity::forSubject($lead)->latest('id')->first());
     expect($lines)->toContain('Показ: — → 20.12.2026 15:00');
 });
 

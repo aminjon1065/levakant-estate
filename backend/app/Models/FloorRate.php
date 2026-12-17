@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Services\Inventory\InventorySnapshot;
 use App\Enums\UnitType;
+use App\Services\Inventory\InventorySnapshot;
+use App\Services\Pricing\Repricer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Services\Pricing\Repricer;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 

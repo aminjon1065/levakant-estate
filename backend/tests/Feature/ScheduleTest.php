@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
+use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 
 it('schedules queue, backups and cleanup', function () {
     $events = collect(app(Schedule::class)->events())->map(fn ($e) => [$e->command, $e->expression]);
@@ -47,7 +48,7 @@ it('reads the backup disks list with spaces and an s3 disk with endpoint setting
     expect($config['backup']['destination']['disks'])->toBe(['local', 's3'])
         ->and($config['monitor_backups'][0]['disks'])->toBe(['local', 's3'])
         ->and(config('filesystems.disks.s3'))->toHaveKeys(['endpoint', 'use_path_style_endpoint', 'bucket', 'key', 'secret'])
-        ->and(class_exists(\League\Flysystem\AwsS3V3\AwsS3V3Adapter::class))->toBeTrue();
+        ->and(class_exists(AwsS3V3Adapter::class))->toBeTrue();
 });
 
 it('runs the sales tick every five minutes', function () {

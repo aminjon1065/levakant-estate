@@ -30,13 +30,11 @@ it('returns a unit to sale', function () {
     expect($this->unit->fresh()->status)->toBe(UnitStatus::Free);
 });
 
-it('refuses sold by hand', fn () =>
-    expect(fn () => $this->changer->change($this->unit, UnitStatus::Sold, $this->director, 'x'))
-        ->toThrow(StatusTransitionNotAllowed::class));
+it('refuses sold by hand', fn () => expect(fn () => $this->changer->change($this->unit, UnitStatus::Sold, $this->director, 'x'))
+    ->toThrow(StatusTransitionNotAllowed::class));
 
-it('refuses changing to the same status', fn () =>
-    expect(fn () => $this->changer->change($this->unit, UnitStatus::Free, $this->director, 'x'))
-        ->toThrow(StatusTransitionNotAllowed::class));
+it('refuses changing to the same status', fn () => expect(fn () => $this->changer->change($this->unit, UnitStatus::Free, $this->director, 'x'))
+    ->toThrow(StatusTransitionNotAllowed::class));
 
 it('requires a reason', function () {
     expect(fn () => $this->changer->change($this->unit, UnitStatus::Unavailable, $this->director, '  '))

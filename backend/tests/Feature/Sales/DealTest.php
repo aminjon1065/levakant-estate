@@ -109,7 +109,7 @@ it('checks installment terms', function () {
 
 it('refuses what the rules forbid', function () {
     expect(fn () => $this->deals->create(($this->sale)(['kind' => DealKind::Lease, 'payment' => null, 'leaseRate' => 1,
-            'leaseFrom' => today(), 'leaseTo' => today()->addMonth()]), $this->m))->toThrow(ActionRefused::class)
+        'leaseFrom' => today(), 'leaseTo' => today()->addMonth()]), $this->m))->toThrow(ActionRefused::class)
         ->and(fn () => $this->deals->create(($this->sale)(['buyerIds' => [clientWith('+992900000009', manager())->id]]), $this->m))->toThrow(ActionRefused::class);
     app(BookingService::class)->create($this->unit, clientWith('+992900000008', $this->m), $this->m);
     expect(fn () => $this->deals->create(($this->sale)(), $this->m))->toThrow(ActionRefused::class, 'из брони');

@@ -16,6 +16,7 @@ use App\Services\Deals\DealInput;
 use App\Services\Deals\DealService;
 use App\Services\Sales\SalesSweeper;
 use Illuminate\Support\Facades\Event;
+use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
     seedSales();
@@ -38,7 +39,7 @@ it('records no causer when the scheduler releases a unit', function () {
     $this->travel(8)->days();
     $this->actingAs($this->m);
     app(SalesSweeper::class)->run();
-    $activity = \Spatie\Activitylog\Models\Activity::where('event', 'status_changed')->where('subject_id', $b->unit_id)->latest('id')->first();
+    $activity = Activity::where('event', 'status_changed')->where('subject_id', $b->unit_id)->latest('id')->first();
     expect($activity->causer_id)->toBeNull();
 });
 
@@ -46,7 +47,8 @@ it('asks the director about an expired booking with a deposit once', function ()
     $b = ($this->book)('5-07');
     app(BookingService::class)->recordDeposit($b, 5000, now(), DepositMethod::Cash, $this->m);
     $this->travel(8)->days();
-    app(SalesSweeper::class)->run(); app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
     expect($b->fresh()->status)->toBe(BookingStatus::Active);
     Event::assertDispatchedTimes(BookingNeedsDecision::class, 1);
 });
@@ -82,7 +84,8 @@ it('warns a day before the end, again after an extension', function () {
     $b = ($this->book)('5-07');
     $this->travel(6)->days();
     $this->travel(1)->hours();
-    app(SalesSweeper::class)->run(); app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
     Event::assertDispatchedTimes(BookingEndingSoon::class, 1);
     app(BookingService::class)->extend($b, now()->addHours(12), 'Ещё полдня', $this->m);
     app(SalesSweeper::class)->run();
@@ -94,7 +97,8 @@ it('reminds about a due contact once per date', function () {
     app(SalesSweeper::class)->run();
     Event::assertNotDispatched(ContactDue::class);
     $this->travel(5)->minutes();
-    app(SalesSweeper::class)->run(); app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
+    app(SalesSweeper::class)->run();
     Event::assertDispatchedTimes(ContactDue::class, 1);
     $this->client->update(['next_contact_at' => now()->subMinute()]);
     app(SalesSweeper::class)->run();

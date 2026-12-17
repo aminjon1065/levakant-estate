@@ -9,6 +9,7 @@ use App\Filament\Resources\Clients\Pages\EditClient;
 use App\Filament\Resources\Clients\Pages\ListClients;
 use App\Filament\Resources\Clients\Pages\ViewClient;
 use App\Filament\Resources\Clients\Schemas\ClientTimeline;
+use App\Filament\Resources\Clients\Tables\ManagerFilter;
 use App\Filament\Resources\Leads\LeadResource;
 use App\Models\Client;
 use App\Models\Deal;
@@ -288,6 +289,6 @@ it('filters clients by the responsible manager: active, blocked and none', funct
         ->filterTable('manager', $ivan->id)->assertCanSeeTableRecords([$a])->assertCanNotSeeTableRecords([$b, $c])
         ->filterTable('manager', $boris->id)->assertCanSeeTableRecords([$b])->assertCanNotSeeTableRecords([$a, $c])
         ->filterTable('manager', 'none')->assertCanSeeTableRecords([$c])->assertCanNotSeeTableRecords([$a, $b]);
-    expect(App\Filament\Resources\Clients\Tables\ManagerFilter::options())
+    expect(ManagerFilter::options())
         ->toBe([$ivan->id => 'Иван', $boris->id => 'Борис (доступ закрыт)', 'none' => 'Без ответственного']);
 });
