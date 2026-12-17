@@ -71,3 +71,15 @@ it('accepts every number the site sends, always with «+»', function (string $p
     $this->postJson('/api/v1/leads', $valid(['phone' => $phone]))->assertCreated();
     expect(\App\Models\Lead::latest('id')->first()->phone)->toBe($phone);
 })->with(['+992931234567', '+79161234567', '+77011234567', '+998901234567', '+905321234567', '+12025550123']);
+
+it('names the fields in Russian in 422 messages', function () use ($valid) {
+    $this->postJson('/api/v1/leads', $valid(['type' => 'visit']))
+        ->assertStatus(422)->assertJsonPath('errors.visit_at.0', 'Заполните поле «время показа».');
+    $this->postJson('/api/v1/leads', $valid(['type' => 'visit', 'visit_at' => '2000-01-01T10:00']))
+        ->assertStatus(422)->assertJsonPath('errors.visit_at.0', 'Поле «время показа» — дата не раньше сегодняшнего дня.');
+    $this->postJson('/api/v1/leads', $valid(['name' => '', 'comment' => str_repeat('а', 1001), 'utm_source' => str_repeat('a', 101)]))
+        ->assertStatus(422)
+        ->assertJsonPath('errors.name.0', 'Заполните поле «имя».')
+        ->assertJsonPath('errors.comment.0', 'Поле «комментарий» — не длиннее 1000 симв.')
+        ->assertJsonPath('errors.utm_source.0', 'Поле «метка utm_source» — не длиннее 100 симв.');
+});
