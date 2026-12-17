@@ -7,7 +7,8 @@ import { waLink } from '../../lib/site';
 
 // Заявка и список свободных лотов — только когда сайт собран с адресом сервера продаж; без него — WhatsApp
 const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
-const wa = waLink('Здравствуйте! Интересует коммерческое помещение в Retan Plaza.');
+const waText = 'Здравствуйте! Интересует коммерческое помещение в Retan Plaza.';
+const wa = waLink(waText);
 
 const title = 'Коммерческие помещения — Retan Plaza';
 const description = '1 647 м² под магазины и сервис на 1 этаже и нижнем уровне дома Retan Plaza в центре Леваканта.';
@@ -15,7 +16,7 @@ const description = '1 647 м² под магазины и сервис на 1 �
 
 <Base title={title} description={description}>
   <div class="wrap km">
-    <Header />
+    <Header waText={waText} />
 
     <main>
       <div class="km__top">
@@ -66,7 +67,7 @@ const description = '1 647 м² под магазины и сервис на 1 �
   </div>
 
   <Footer />
-  <BottomBar />
+  <BottomBar waText={waText} />
 </Base>
 
 {

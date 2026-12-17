@@ -1,5 +1,7 @@
-import { defineConfig } from 'vitest/config';
+/// <reference types="vitest/config" />
+import { getViteConfig } from 'astro/config';
 
-export default defineConfig({
-  test: { globals: true, include: ['tests/site/**/*.test.ts'] },
+// getViteConfig — чтобы тесты могли отрисовать компоненты .astro (astro/container).
+export default getViteConfig({
+  test: { globals: true, include: ['tests/site/**/*.test.ts', 'tests/astro/**/*.test.ts'] },
 });

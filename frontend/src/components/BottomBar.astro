@@ -3,10 +3,12 @@ import { waLink } from '../lib/site';
 
 interface Props {
   current?: 'flats' | 'family';
+  /** Текст сообщения кнопки WhatsApp. */
+  waText?: string;
 }
 
-const { current } = Astro.props;
-const wa = waLink('Здравствуйте! Интересует квартира в Retan Plaza.');
+const { current, waText = 'Здравствуйте! Интересует квартира в Retan Plaza.' } = Astro.props;
+const wa = waLink(waText);
 const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 ---
 

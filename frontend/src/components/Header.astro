@@ -8,10 +8,12 @@ interface Props {
   step?: 1 | 2 | 3;
   /** Показать шаги без отметки текущего — для страниц вне цепочки выбора. */
   steps?: boolean;
+  /** Текст сообщения кнопки WhatsApp. */
+  waText?: string;
 }
 
-const { tone = 'dark', step, steps = false } = Astro.props;
-const wa = waLink('Здравствуйте! Интересует квартира в Retan Plaza.');
+const { tone = 'dark', step, steps = false, waText = 'Здравствуйте! Интересует квартира в Retan Plaza.' } = Astro.props;
+const wa = waLink(waText);
 const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 // Меню есть и на внутренних страницах: разделы главной — через «/#…»
 const onCommerce = Astro.url.pathname === '/kommercia/';
