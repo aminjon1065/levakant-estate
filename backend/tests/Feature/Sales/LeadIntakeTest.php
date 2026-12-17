@@ -103,3 +103,18 @@ it('puts a manual lead on a new client when the found one is erased before the l
         ->and($lead->client->phones->pluck('phone')->all())->toBe(['+992931234567'])
         ->and($lead->client->manager_id)->toBe($m->id);
 });
+
+it('refuses a manual lead assigned to someone who is not a manager or whose access is closed', function () {
+    $d = director();
+    $blocked = manager('Борис');
+    $blocked->forceFill(['blocked_at' => now()])->save();
+    $data = fn (int $id) => ['phone' => '+992931234567', 'type' => LeadType::Callback, 'source' => LeadSource::Call, 'manager_id' => $id];
+
+    expect(fn () => app(LeadIntake::class)->manual($data($blocked->id), $d))->toThrow(App\Exceptions\ActionRefused::class, 'закрыт доступ');
+    expect(fn () => app(LeadIntake::class)->manual($data($d->id), $d))->toThrow(App\Exceptions\ActionRefused::class, 'только менеджер');
+    expect(fn () => app(LeadIntake::class)->manual($data(999999), $d))->toThrow(App\Exceptions\ActionRefused::class, 'только менеджер');
+    expect(App\Models\Lead::count())->toBe(0)->and(App\Models\Client::count())->toBe(0);
+
+    $ok = manager('Алишер');
+    expect(app(LeadIntake::class)->manual($data($ok->id), $d)->client->manager_id)->toBe($ok->id);
+});

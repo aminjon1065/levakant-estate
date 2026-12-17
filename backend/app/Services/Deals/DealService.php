@@ -164,7 +164,7 @@ class DealService
             if ($active && $input->kind !== $fresh->kind) {
                 throw new ActionRefused('Вид действующей сделки менять нельзя — расторгните её и оформите новую.');
             }
-            $buyerIds = $this->checkInput($input, $by);
+            $buyerIds = $this->checkInput($input, $by, $fresh->manager_id);
 
             $booking = $fresh->booking_id === null ? null : Booking::whereKey($fresh->booking_id)->lockForUpdate()->firstOrFail();
             $before = $this->lockBuyers($fresh);
@@ -308,10 +308,11 @@ class DealService
 
     /**
      * Проверки, которым не нужна база.
+     * $currentManagerId — кто ведёт сделку сейчас (при правке): его можно оставить, даже если доступ ему уже закрыли.
      *
      * @return list<int> покупатели без повторов, по возрастанию id
      */
-    private function checkInput(DealInput $input, User $by): array
+    private function checkInput(DealInput $input, User $by, ?int $currentManagerId = null): array
     {
         if (! $by->isDirector() && ! $by->isManager()) {
             throw new ActionRefused('Оформлять сделки могут только менеджеры и руководитель.');
@@ -319,8 +320,8 @@ class DealService
         if ($by->isManager() && $input->manager->id !== $by->id) {
             throw new ActionRefused('Менеджер оформляет сделку только на себя.');
         }
-        if (! $input->manager->isDirector() && ! $input->manager->isManager()) {
-            throw new ActionRefused('Сделку ведёт менеджер или руководитель.');
+        if ($input->manager->id !== $currentManagerId) {
+            SalesAccess::assertAssignable($input->manager);
         }
 
         $ids = array_values(array_unique(array_map('intval', $input->buyerIds)));

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\DealStatus;
 use App\Enums\Role;
+use App\Exceptions\ActionRefused;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Deal;
@@ -22,6 +23,20 @@ class SalesAccess
             Role::Manager => $client->manager_id === null || $client->manager_id === $user->id,
             default => false,
         };
+    }
+
+    /**
+     * Ответственным за клиента, заявку или сделку назначается только менеджер с открытым доступом.
+     * Одна проверка для назначения клиента, его правки, ручной заявки и сделки.
+     */
+    public static function assertAssignable(?User $manager): void
+    {
+        if ($manager === null || $manager->role !== Role::Manager) {
+            throw new ActionRefused('Ответственным может быть только менеджер.');
+        }
+        if ($manager->isBlocked()) {
+            throw new ActionRefused('У сотрудника закрыт доступ — выберите другого менеджера.');
+        }
     }
 
     /** Руководитель — любую бронь, менеджер — бронь своего клиента. */

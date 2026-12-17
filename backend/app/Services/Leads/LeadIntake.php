@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\WaClick;
 use App\Services\Clients\ClientDirectory;
 use App\Support\Phone;
+use App\Support\SalesAccess;
 use Illuminate\Support\Facades\DB;
 
 class LeadIntake
@@ -69,6 +70,10 @@ class LeadIntake
         }
         $phone = $this->phone($data['phone'] ?? '');
         $name = trim((string) ($data['name'] ?? '')) ?: 'Без имени';
+        // Ответственного выбирает руководитель (менеджер ставит себя): проверяем выбор, даже если у клиента он уже есть.
+        if ($by->role === Role::Director && filled($data['manager_id'] ?? null)) {
+            SalesAccess::assertAssignable(User::find($data['manager_id']));
+        }
         $unit = isset($data['unit_id']) ? Unit::find($data['unit_id']) : null;
         $click = isset($data['wa_click_id']) ? WaClick::find($data['wa_click_id']) : null;
 
@@ -76,7 +81,7 @@ class LeadIntake
             $client = $this->clients->findOrCreateLocked($phone, $name, $source);
             if ($client->manager_id === null) {
                 $managerId = $by->role === Role::Manager ? $by->id : ($data['manager_id'] ?? null);
-                if ($managerId !== null) {
+                if (filled($managerId)) {
                     $client->update(['manager_id' => $managerId]);
                 }
             }

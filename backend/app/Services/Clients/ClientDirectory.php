@@ -8,6 +8,7 @@ use App\Exceptions\ActionRefused;
 use App\Models\Client;
 use App\Models\ClientPhone;
 use App\Models\User;
+use App\Support\SalesAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -59,11 +60,8 @@ class ClientDirectory
         if ($by->role !== Role::Director) {
             throw new ActionRefused('Назначать менеджера может только руководитель.');
         }
-        if ($manager !== null && $manager->role !== Role::Manager) {
-            throw new ActionRefused('Клиента можно назначить только менеджеру.');
-        }
-        if ($manager?->isBlocked()) {
-            throw new ActionRefused('У сотрудника закрыт доступ — выберите другого менеджера.');
+        if ($manager !== null) {
+            SalesAccess::assertAssignable($manager);
         }
 
         DB::transaction(function () use ($client, $manager) {

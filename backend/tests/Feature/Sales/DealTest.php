@@ -189,3 +189,20 @@ it('writes the deal to the journal in plain words', function () {
         ->and($lines)->toContain('Дата сделки: — → '.today()->format('d.m.Y'))
         ->and($lines)->toContain('Способ оплаты: — → Сразу');
 });
+
+it('refuses a deal manager who is not a manager or whose access is closed, but keeps the current one on edit', function () {
+    $d = director();
+    $blocked = manager('Борис');
+    $blocked->forceFill(['blocked_at' => now()])->save();
+
+    expect(fn () => $this->deals->create(($this->sale)(['manager' => $blocked]), $d))->toThrow(ActionRefused::class, 'закрыт доступ');
+    expect(fn () => $this->deals->create(($this->sale)(['manager' => $d]), $d))->toThrow(ActionRefused::class, 'только менеджер');
+    expect(Deal::count())->toBe(0);
+
+    $deal = $this->deals->create(($this->sale)(), $d);
+    $this->m->forceFill(['blocked_at' => now()])->save();
+    $this->deals->update($deal, ($this->sale)(['manager' => $this->m->fresh()]), $d);
+    expect($deal->fresh()->manager_id)->toBe($this->m->id);
+    expect(fn () => $this->deals->update($deal->fresh(), ($this->sale)(['manager' => $blocked]), $d))->toThrow(ActionRefused::class, 'закрыт доступ');
+    expect(fn () => $this->deals->update($deal->fresh(), ($this->sale)(['manager' => $d]), $d))->toThrow(ActionRefused::class, 'только менеджер');
+});

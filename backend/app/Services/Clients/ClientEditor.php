@@ -160,13 +160,7 @@ class ClientEditor
         if ($id === $current) {
             return $id;
         }
-        $manager = User::find($id);
-        if ($manager === null || ! $manager->isManager()) {
-            throw new ActionRefused('Клиента можно назначить только менеджеру.');
-        }
-        if ($manager->isBlocked()) {
-            throw new ActionRefused('У сотрудника закрыт доступ — выберите другого менеджера.');
-        }
+        SalesAccess::assertAssignable(User::find($id));
 
         return $id;
     }
