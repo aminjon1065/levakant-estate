@@ -8,7 +8,6 @@ use App\Enums\LeadType;
 use App\Enums\Role;
 use App\Events\LeadReceived;
 use App\Exceptions\ActionRefused;
-use App\Models\Client;
 use App\Models\Lead;
 use App\Models\Unit;
 use App\Models\User;
@@ -31,7 +30,7 @@ class LeadIntake
         $unit = $this->unit($data);
 
         return DB::transaction(function () use ($data, $phone, $name, $unit) {
-            $client = $this->clients->findOrCreate($phone, $name, LeadSource::Site);
+            $client = $this->clients->findOrCreateLocked($phone, $name, LeadSource::Site);
 
             $lead = Lead::create([
                 'client_id' => $client->id,
@@ -74,9 +73,7 @@ class LeadIntake
         $click = isset($data['wa_click_id']) ? WaClick::find($data['wa_click_id']) : null;
 
         return DB::transaction(function () use ($data, $by, $source, $phone, $name, $unit, $click) {
-            $client = $this->clients->findOrCreate($phone, $name, $source);
-
-            $client = Client::whereKey($client->id)->lockForUpdate()->first();
+            $client = $this->clients->findOrCreateLocked($phone, $name, $source);
             if ($client->manager_id === null) {
                 $managerId = $by->role === Role::Manager ? $by->id : ($data['manager_id'] ?? null);
                 if ($managerId !== null) {

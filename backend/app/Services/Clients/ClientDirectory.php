@@ -13,10 +13,13 @@ use Illuminate\Support\Facades\DB;
 
 class ClientDirectory
 {
-    /** $phone уже нормализован; $source и имя нужны только для нового клиента. */
-    public function findOrCreate(string $phone, string $name, ?LeadSource $source): Client
+    /**
+     * $phone уже нормализован; $source и имя нужны только для нового клиента.
+     * $lock — искать блокирующим чтением (видит последние записи, а не снимок транзакции).
+     */
+    public function findOrCreate(string $phone, string $name, ?LeadSource $source, bool $lock = false): Client
     {
-        if ($found = $this->find($phone)) {
+        if ($found = $this->find($phone, $lock)) {
             return $found;
         }
 
@@ -30,6 +33,25 @@ class ClientDirectory
         } catch (UniqueConstraintViolationException $e) {
             return $this->find($phone, true) ?? throw $e;
         }
+    }
+
+    /**
+     * Клиент для новой заявки, заблокированный до конца транзакции (вызывать внутри DB::transaction).
+     * Удаление по просьбе могло пройти между поиском по номеру и блокировкой: тогда телефонов у найденного
+     * клиента уже нет, и номер заводит нового клиента. Повторный поиск — блокирующим чтением:
+     * обычное чтение в REPEATABLE READ видит снимок, где телефон ещё есть.
+     */
+    public function findOrCreateLocked(string $phone, string $name, ?LeadSource $source): Client
+    {
+        $client = $this->findOrCreate($phone, $name, $source);
+        $locked = Client::whereKey($client->id)->lockForUpdate()->firstOrFail();
+        if ($locked->erased_at === null) {
+            return $locked;
+        }
+
+        $client = $this->findOrCreate($phone, $name, $source, lock: true);
+
+        return Client::whereKey($client->id)->lockForUpdate()->firstOrFail();
     }
 
     public function assign(Client $client, ?User $manager, User $by): void

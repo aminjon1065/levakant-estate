@@ -54,3 +54,52 @@ it('refuses a manual lead with a number that has no country code', function () {
         'source' => LeadSource::Call], manager());
     expect($lead->phone)->toBe('+79161234567');
 });
+
+/** Удаление по просьбе проходит ровно между поиском клиента по номеру и его блокировкой. */
+function eraseRightAfterFind(): void
+{
+    app()->instance(App\Services\Clients\ClientDirectory::class, new class extends App\Services\Clients\ClientDirectory
+    {
+        private bool $erased = false;
+
+        public function findOrCreate(string $phone, string $name, ?LeadSource $source, bool $lock = false): App\Models\Client
+        {
+            $client = parent::findOrCreate($phone, $name, $source, $lock);
+            if (! $this->erased) {
+                $this->erased = true;
+                app(App\Services\Clients\ClientEraser::class)->erase($client, director());
+            }
+
+            return $client;
+        }
+    });
+}
+
+it('puts a site lead on a new client when the found one is erased before the lock', function () {
+    Event::fake([LeadReceived::class]);
+    $old = clientWith('+992931234567', manager());
+    eraseRightAfterFind();
+
+    $lead = app(LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '+992931234567']);
+
+    expect($old->fresh()->erased_at)->not->toBeNull()
+        ->and($lead->client_id)->not->toBe($old->id)
+        ->and($lead->client->erased_at)->toBeNull()
+        ->and($lead->client->phones->pluck('phone')->all())->toBe(['+992931234567'])
+        ->and($lead->client->manager_id)->toBeNull();
+});
+
+it('puts a manual lead on a new client when the found one is erased before the lock', function () {
+    $m = manager();
+    $old = clientWith('+992931234567', $m);
+    eraseRightAfterFind();
+
+    $lead = app(LeadIntake::class)->manual(['name' => 'Фарход', 'phone' => '+992931234567', 'type' => LeadType::Callback,
+        'source' => LeadSource::Call], $m);
+
+    expect($old->fresh()->erased_at)->not->toBeNull()
+        ->and($lead->client_id)->not->toBe($old->id)
+        ->and($lead->client->erased_at)->toBeNull()
+        ->and($lead->client->phones->pluck('phone')->all())->toBe(['+992931234567'])
+        ->and($lead->client->manager_id)->toBe($m->id);
+});
