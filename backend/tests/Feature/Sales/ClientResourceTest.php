@@ -158,7 +158,7 @@ it('lists clients with foreign phones masked and erased clients hidden', functio
     livewire(ListClients::class)
         ->assertCanSeeTableRecords([$own, $foreign, $free])->assertCanNotSeeTableRecords([$erased])
         ->assertSee('+992 93 111 11 11')->assertSee('+992 93 333 33 33')
-        ->assertSee('+992 93 ••• •• 22')->assertDontSee('222 22 22');
+        ->assertSee('+992 93 ••• •• 22')->assertDontSee('222 22 22')->assertDontSee('2222222');
 });
 
 it('finds a client by a phone written any way or by name', function () {
@@ -242,7 +242,8 @@ it('masks phones in the journal for a manager who does not own the client', func
     $this->actingAs(manager());
     livewire(ViewClient::class, ['record' => $client->getKey()])
         ->assertSee('+992 93 ••• •• 67')->assertSee('+992 90 ••• •• 21')
-        ->assertDontSee('123 45 67')->assertDontSee('765 43 21');
+        ->assertDontSee('123 45 67')->assertDontSee('765 43 21')
+        ->assertDontSee('1234567')->assertDontSee('7654321');
 });
 
 it('keeps the administrator out of clients', function () {
@@ -264,7 +265,8 @@ it('serves the client card and lists at the addresses Telegram and the menu use'
     $client = clientWith(manager: manager());
     $this->actingAs(manager());
     expect(ClientResource::getUrl('view', ['record' => $client]))->toEndWith("/admin/clients/{$client->id}");
-    $this->get("/admin/clients/{$client->id}")->assertSuccessful()->assertSee('+992 93 ••• •• 67');
+    $this->get("/admin/clients/{$client->id}")->assertSuccessful()->assertSee('+992 93 ••• •• 67')
+        ->assertDontSee('123 45 67')->assertDontSee('1234567');
     $this->get(ClientResource::getUrl('index'))->assertSuccessful()->assertSee('Продажи');
     $this->get(ClientResource::getUrl('create'))->assertSuccessful();
     $this->get(LeadResource::getUrl('index'))->assertSuccessful();

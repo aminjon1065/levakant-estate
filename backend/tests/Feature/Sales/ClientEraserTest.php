@@ -15,6 +15,7 @@ use App\Services\Clients\ClientEditor;
 use App\Services\Clients\ClientEraser;
 use App\Services\Leads\LeadFunnel;
 use App\Services\Leads\LeadIntake;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Livewire\livewire;
@@ -38,6 +39,26 @@ it('scrubs a client from leads and the journal', function () {
         ->toContain('Статус: Новая → Отказ')->toContain('Причина отказа: — → Другое')
         ->and(Activity::forSubject($client)->sole()->event)->toBe('client_erased')
         ->and(Activity::forSubject($client)->sole()->causer_id)->toBe($d->id);
+});
+
+it('leaves no note text and no phone digits anywhere in the journal after notes and phone changes', function () {
+    $m = manager();
+    $client = clientWith('+992931234567', $m, 'Фарход');
+    app(ClientEditor::class)->note($client, 'Перезвонить жене на 907654321', $m);
+    app(ClientEditor::class)->update($client, ['name' => 'Фарход', 'phones' => ['931234567', '+7 916 555 44 33']], $m);
+    // До удаления журнал их содержит — иначе проверка ниже ничего бы не доказывала.
+    expect(DB::table('activity_log')->get()->toJson())->toContain('907654321')->toContain('9165554433')->toContain('931234567')
+        ->and(Activity::all()->toJson(JSON_UNESCAPED_UNICODE))->toContain('Перезвонить');
+
+    app(ClientEraser::class)->erase($client, director());
+
+    $decoded = Activity::all()->toJson(JSON_UNESCAPED_UNICODE);
+    $raw = DB::table('activity_log')->get()->toJson();
+    expect($decoded)->not->toContain('Перезвонить')->not->toContain('Фарход');
+    foreach ([$decoded, $raw] as $journal) {
+        expect($journal)->not->toContain('931234567')->not->toContain('1234567')
+            ->not->toContain('907654321')->not->toContain('9165554433')->not->toContain('5554433');
+    }
 });
 
 it('refuses to erase a client with a booking', function () {
@@ -96,7 +117,7 @@ it('erases from the client card and leaves the leads nameless', function () {
     expect($client->fresh()->erased_at)->not->toBeNull();
     livewire(ListClients::class)->assertCanNotSeeTableRecords([$client]);
     livewire(ListLeads::class)->assertCanSeeTableRecords([$lead])
-        ->assertSee('Удалён по просьбе')->assertDontSee('Фарход')->assertDontSee('123 45 67');
+        ->assertSee('Удалён по просьбе')->assertDontSee('Фарход')->assertDontSee('123 45 67')->assertDontSee('1234567');
     livewire(ViewLead::class, ['record' => $lead->getKey()])
         ->assertSee('Удалён по просьбе')->assertDontSee('Фарход')->assertDontSee('после 18:00')
         ->assertActionHidden('status')->assertActionHidden('take');

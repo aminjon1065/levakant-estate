@@ -28,7 +28,7 @@ beforeEach(function () {
 
 it('masks the phone of another manager\'s client in the list', function () {
     $lead = Lead::factory()->for(clientWith('+992931234567', manager()))->create(['phone' => '+992931234567']);
-    livewire(ListLeads::class)->assertCanSeeTableRecords([$lead])->assertSee('+992 93 ••• •• 67')->assertDontSee('123 45 67');
+    livewire(ListLeads::class)->assertCanSeeTableRecords([$lead])->assertSee('+992 93 ••• •• 67')->assertDontSee('123 45 67')->assertDontSee('1234567');
 });
 
 it('takes an unassigned lead from the list', function () {
@@ -207,7 +207,7 @@ it('lists new leads first and filters them', function () {
 it('opens a lead card with the phone masked for a foreign client and takes it from there', function () {
     $foreign = Lead::factory()->for(clientWith('+992931234567', manager()))->create(['phone' => '+992931234567', 'comment' => 'после 18:00']);
     livewire(ViewLead::class, ['record' => $foreign->getKey()])
-        ->assertSee('+992 93 ••• •• 67')->assertDontSee('123 45 67')->assertSee('после 18:00')->assertActionHidden('take');
+        ->assertSee('+992 93 ••• •• 67')->assertDontSee('123 45 67')->assertDontSee('1234567')->assertSee('после 18:00')->assertActionHidden('take');
 
     $free = Lead::factory()->for(clientWith('+992900000001'))->create(['phone' => '+992900000001', 'status' => LeadStatus::New]);
     livewire(ViewLead::class, ['record' => $free->getKey()])->assertSee('+992 90 000 00 01')->callAction('take');
