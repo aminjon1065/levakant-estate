@@ -1,11 +1,12 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Header from '../../components/Header.astro';
-import { SITE, INSTALLMENT, waLink } from '../../lib/site';
+import Footer from '../../components/Footer.astro';
+import { SITE, INSTALLMENT, BOOKING_DAYS, waLink } from '../../lib/site';
 import { layouts, zones, PLANS, floorsOf, sideText, price, monthly, type Layout } from '../../lib/data';
 import { fmt } from '../../lib/format';
 import { unitCode } from '../../lib/units';
-import { INVENTORY_NOTE } from '../../scripts/inventory';
+import { INVENTORY_NOTE, daysText } from '../../scripts/inventory';
 import { monthsGen } from '../../scripts/etazh-view';
 import TOUR from '../../data/tour.json';
 
@@ -44,6 +45,8 @@ const planW = l.ar < 0.75 ? 420 : 480;
 const scalePct = ((2 / l.wm) * 100).toFixed(2);
 const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
 const bookText = `Здравствуйте! Хочу забронировать квартиру в Retan Plaza: ${l.title}, ${l.as} м², ${start.title}. Цена ${fmt(startPrice)} сомони.`;
+// Пометка к заявке из формы: какую квартиру смотрел покупатель (скрипт обновляет её при смене этажа)
+const leadNote = `${l.title}, ${l.as} м², ${start.title}`;
 
 const title = `${l.title} квартира ${l.as} м² — Retan Plaza`;
 const description = `${l.title} квартира ${l.as} м² в новом доме в центре Леваканта. ${l.fl}. От ${fmt(Math.min(...l.fk.map((k) => price(l.total, k))))} сомони, рассрочка без переплаты до ${maxMonths} месяцев.`;
@@ -167,7 +170,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
             <ol>
               <li>
                 <b>Бронь</b>
-                <span>Квартира закрепляется за вами на 7 дней — без предоплаты.</span>
+                <span>Квартира закрепляется за вами на <span data-booking-days>{daysText(BOOKING_DAYS)}</span> — без предоплаты.</span>
               </li>
               <li>
                 <b>Договор</b>
@@ -213,10 +216,25 @@ const description = `${l.title} квартира ${l.as} м² в новом до
         </div>
 
         <div class="ap__cta">
-          <a class="btn btn--ink ap__book" href={waLink(bookText)} rel="noopener" data-out="book">
+          {
+            hasApi && (
+              <button class="btn btn--ink ap__book" type="button" data-lead="booking" data-layout={l.id} data-floor={start.key} data-note={leadNote} data-lead-book aria-haspopup="dialog">
+                <span>Забронировать</span>
+                <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+              </button>
+            )
+          }
+          <a class:list={['btn', hasApi ? 'btn--line' : 'btn--ink ap__book']} href={waLink(bookText)} rel="noopener" data-out="book" data-layout={l.id}>
             <span>Забронировать в WhatsApp</span>
             <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
           </a>
+          {
+            hasApi && (
+              <button class="btn btn--line" type="button" data-lead="visit" data-layout={l.id} data-floor={start.key} data-note={leadNote} data-lead-visit aria-haspopup="dialog">
+                Записаться на показ
+              </button>
+            )
+          }
           <button class="btn btn--line" type="button" data-fav aria-pressed="false">
             <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path data-fav-icon d="M8 3v10M3 8h10"></path></svg>
             <span data-fav-text>В семейный выбор</span>
@@ -224,7 +242,7 @@ const description = `${l.title} квартира ${l.as} м² в новом до
           <a class="btn btn--line" href="https://wa.me/" rel="noopener" data-out="share">Отправить семье</a>
           <a class="btn btn--line ap__tel" href={tel}>{SITE.phone}</a>
         </div>
-        <p class="ap__note">Бронь на 7 дней без предоплаты. Свободные квартиры и итоговую цену подтверждает отдел продаж.</p>
+        <p class="ap__note">Бронь на <span data-booking-days>{daysText(BOOKING_DAYS)}</span> без предоплаты. Свободные квартиры и итоговую цену подтверждает отдел продаж.</p>
 
         {
           tour.length > 0 ? (
@@ -266,6 +284,8 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       </div>
     </div>
   </div>
+
+  <Footer />
 
   {
     tour.length > 0 && (
@@ -316,13 +336,13 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       <b><span data-out="barprice">{fmt(startPrice)}</span><span data-cur> сомони</span></b>
       <span data-bar-month>от <span data-out="barmonth">{fmt(monthly(startPrice))}</span> в месяц</span>
     </div>
-    <a class="btn btn--white" href={waLink(bookText)} rel="noopener" data-out="book2">Забронировать</a>
+    <a class="btn btn--white" href={waLink(bookText)} rel="noopener" data-out="book2" data-layout={l.id}>Забронировать</a>
   </div>
 </Base>
 
 <script>
   import { BASE, page, param, fmt, wa, favs, toggleFav } from '../../scripts/common';
-  import { fallbackInventory, loadInventory, layoutOnFloor, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
+  import { fallbackInventory, loadInventory, layoutOnFloor, daysText, INVENTORY_NOTE, type Inventory } from '../../scripts/inventory';
   import { clampDown, countFree, downSlider, installmentFor, lowestPrice, monthsGen, monthsLabel, pickTerm } from '../../scripts/etazh-view';
 
   const root = document.querySelector<HTMLElement>('[data-apt]');
@@ -344,7 +364,8 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     const total = Number(root.dataset.total);
     const kind = root.dataset.kind!;
     const area = root.dataset.area!;
-    const floorBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-floor]'));
+    // Только чипы этажей: у кнопок формы заявки тоже есть data-floor
+    const floorBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('.ap__floors [data-floor]'));
     const termsEl = root.querySelector<HTMLElement>('[data-terms]')!;
     const minis = Array.from(root.querySelectorAll<HTMLElement>('[data-mini]'));
     const range = root.querySelector<HTMLInputElement>('#down')!;
@@ -352,6 +373,8 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     const priceN = root.querySelector<HTMLElement>('[data-price-n]')!;
     const pxmWrap = root.querySelector<HTMLElement>('[data-pxm-wrap]')!;
     const barMonth = document.querySelector<HTMLElement>('[data-bar-month]')!;
+    const leadBook = root.querySelector<HTMLElement>('[data-lead-book]');
+    const leadVisit = root.querySelector<HTMLElement>('[data-lead-visit]');
 
     // Первая отрисовка — по данным сборки (как раньше); живые данные перерисуют страницу на месте
     const state = { floor: root.dataset.floor!, term: Math.max(...fallbackInventory().installment.months) as number | null, down: Number(range.value), touched: false, termTouched: false, settled: false, inv: fallbackInventory() as Inventory };
@@ -447,10 +470,29 @@ const description = `${l.title} квартира ${l.as} м² в новом до
       if (bar) set('barmonth', fmt(bar.monthly));
 
       const place = code ? `кв. ${code}, ` : '';
+
+      // Форма заявки: бронь — с кодом первой свободной квартиры этажа; свободных нет — «Перезвоните мне» с пометкой
+      if (leadBook) {
+        leadBook.dataset.lead = soldOut ? 'callback' : 'booking';
+        if (code) leadBook.dataset.unit = code;
+        else delete leadBook.dataset.unit;
+        leadBook.dataset.floor = state.floor;
+        leadBook.dataset.note = soldOut ? `Планировка ${kind} ${area} м², ${floorTitle}` : `${kind}, ${area} м², ${place}${floorTitle}`;
+      }
+      if (leadVisit) {
+        leadVisit.dataset.floor = state.floor;
+        leadVisit.dataset.note = `${kind}, ${area} м², ${floorTitle}`;
+      }
+
       const priceText = price === null || soldOut ? '' : ` Цена ${fmt(price)} сомони.`;
       const book = wa(`Здравствуйте! Хочу забронировать квартиру в Retan Plaza: ${kind}, ${area} м², ${place}${floorTitle}.${priceText}`);
       href('book', book);
       href('book2', book);
+      // Код клика WhatsApp: к какой квартире относится бронь (первая свободная этажа)
+      all('book').concat(all('book2')).forEach((el) => {
+        if (code) el.dataset.unit = code;
+        else delete el.dataset.unit;
+      });
       href('back', page('etazh/', `#f=${state.floor}&a=${id}`));
       const link = location.href.split('#')[0] + '#f=' + state.floor;
       const shareCost = price === null || soldOut ? '' : `, ${fmt(price)} сомони`;
@@ -499,6 +541,9 @@ const description = `${l.title} квартира ${l.as} м² в новом до
     loadInventory().then((inv) => {
       state.inv = inv;
       state.settled = true;
+      document.querySelectorAll<HTMLElement>('[data-booking-days]').forEach((el) => {
+        el.textContent = daysText(inv.bookingDays);
+      });
       applyInstallment();
       paint();
     });

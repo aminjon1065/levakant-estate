@@ -3,10 +3,10 @@
 namespace App\Models;
 
 use App\Services\Inventory\InventorySnapshot;
+use App\Services\Pricing\Repricer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Services\Pricing\Repricer;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -30,7 +30,7 @@ class Project extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['installment_down_min', 'installment_months', 'full_pay_discount', 'terrace_coef'])
+            ->logOnly(['installment_down_min', 'installment_months', 'full_pay_discount', 'terrace_coef', 'booking_days', 'booking_max_days', 'manager_discount_limit'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -42,6 +42,9 @@ class Project extends Model
             'installment_months' => 'array',
             'full_pay_discount' => 'integer',
             'terrace_coef' => 'decimal:3',
+            'booking_days' => 'integer',
+            'booking_max_days' => 'integer',
+            'manager_discount_limit' => 'integer',
         ];
     }
 

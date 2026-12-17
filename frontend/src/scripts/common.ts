@@ -1,4 +1,5 @@
 // Общие помощники для скриптов страниц.
+import { goal } from './analytics';
 const root = document.documentElement;
 
 /** Корень сайта и суффикс страниц. На обычном хостинге это «/» и пусто; в превью — относительные пути. */
@@ -50,6 +51,7 @@ export function toggleFav(id: string): boolean {
   if (i >= 0) list.splice(i, 1);
   else list.push(id);
   setFavs(list);
+  if (i < 0) goal('fav_add');
   return i < 0;
 }
 

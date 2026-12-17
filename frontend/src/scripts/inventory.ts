@@ -1,7 +1,7 @@
 // Живое наличие и цены с сервера продаж. Любая ошибка → запасные данные из сборки.
 import { zones, layoutById } from '../lib/data';
 import { PLAN_FLOORS, unitCode } from '../lib/units';
-import { PRICE_PER_M2, INSTALLMENT } from '../lib/site';
+import { PRICE_PER_M2, INSTALLMENT, BOOKING_DAYS } from '../lib/site';
 
 export type PublicStatus = 'free' | 'reserved' | 'sold' | 'unavailable' | 'unknown';
 
@@ -10,16 +10,39 @@ export interface UnitInfo {
   price: number | null;
 }
 
+export interface CommercialLot {
+  code: string;
+  floor: string;
+  number: string;
+  area: number;
+  dealType: 'sale' | 'lease' | 'sale_or_lease' | null;
+  price: number | null;
+  status: PublicStatus;
+}
+
 export interface Inventory {
   live: boolean;
+  /** срок брони, дней */
+  bookingDays: number;
+  /** коммерческие помещения */
+  lots: CommercialLot[];
   units: Record<string, UnitInfo>;
   /** ключ этажа → ставка квартир, сомони за м² */
   rates: Record<string, number | null>;
   installment: { downMin: number; months: number[]; fullPayDiscount: number };
 }
 
+/** «1 день», «3 дня», «7 дней». */
+export function daysText(n: number): string {
+  const m100 = n % 100;
+  const m10 = n % 10;
+  const word = m100 >= 11 && m100 <= 14 ? 'дней' : m10 === 1 ? 'день' : m10 >= 2 && m10 <= 4 ? 'дня' : 'дней';
+  return `${n} ${word}`;
+}
+
 export const INVENTORY_NOTE = 'Наличие уточняйте в отделе продаж';
 
+const DEAL_TYPES = ['sale', 'lease', 'sale_or_lease'] as const;
 const STATUSES: readonly PublicStatus[] = ['free', 'reserved', 'sold', 'unavailable'];
 const LABELS: Record<PublicStatus, string> = {
   free: 'Свободна',
@@ -43,21 +66,29 @@ export function parseInventory(json: unknown): Inventory | null {
   if (downMin === null || discount === null || !Array.isArray(months) || !months.every((m) => num(m) !== null)) return null;
 
   const parsedUnits: Record<string, UnitInfo> = {};
+  const lots: CommercialLot[] = [];
   for (const u of units) {
     if (!isObj(u) || typeof u.code !== 'string') continue;
     const status = STATUSES.includes(u.status as PublicStatus) ? (u.status as PublicStatus) : 'unknown';
     parsedUnits[u.code] = { status, price: num(u.price) };
+    if (u.type !== 'commercial') continue;
+    const area = num(u.area);
+    if (typeof u.floor !== 'string' || typeof u.number !== 'string' || area === null) continue;
+    const dealType = DEAL_TYPES.find((d) => d === u.deal_type) ?? null;
+    lots.push({ code: u.code, floor: u.floor, number: u.number, area, dealType, price: num(u.price), status });
   }
+  const days = json.booking_days;
+  const bookingDays = typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= 90 ? days : BOOKING_DAYS;
   const parsedRates: Record<string, number | null> = {};
   for (const [k, v] of Object.entries(rates.apartment)) parsedRates[k] = num(v);
 
-  return { live: true, units: parsedUnits, rates: parsedRates, installment: { downMin, months: months as number[], fullPayDiscount: discount } };
+  return { live: true, bookingDays, lots, units: parsedUnits, rates: parsedRates, installment: { downMin, months: months as number[], fullPayDiscount: discount } };
 }
 
 export function fallbackInventory(): Inventory {
   const rates: Record<string, number | null> = {};
   for (const { key, plan } of PLAN_FLOORS) rates[key] = PRICE_PER_M2[plan];
-  return { live: false, units: {}, rates, installment: { downMin: INSTALLMENT.downMin, months: [...INSTALLMENT.months], fullPayDiscount: INSTALLMENT.fullPayDiscount } };
+  return { live: false, bookingDays: BOOKING_DAYS, lots: [], units: {}, rates, installment: { downMin: INSTALLMENT.downMin, months: [...INSTALLMENT.months], fullPayDiscount: INSTALLMENT.fullPayDiscount } };
 }
 
 export function unit(inv: Inventory, code: string, fallbackPrice: number): UnitInfo {

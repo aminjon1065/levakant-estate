@@ -1,0 +1,462 @@
+---
+// Окно заявки — одно на сайт. Подключается в Base.astro только при PUBLIC_CRM_API.
+import { SITE } from '../lib/site';
+import { COUNTRY_CODES } from '../lib/phone';
+---
+
+<dialog id="lead" class="lf" aria-labelledby="lead-title">
+  <div class="lf__in">
+    <div class="lf__head">
+      <div class="lf__head-t">
+        <div class="eyebrow lf__eyebrow">Retan Plaza</div>
+        <h2 class="lf__h" id="lead-title" data-lead-title>Перезвоните мне</h2>
+        <p class="lf__note" data-lead-note hidden></p>
+      </div>
+      <button class="lf__x" type="button" data-lead-close aria-label="Закрыть">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"></path></svg>
+      </button>
+    </div>
+
+    <form class="lf__form" data-lead-form method="dialog" novalidate>
+      <div class="lf__f ym-hide-content">
+        <label class="lf__l" for="lead-name">Имя</label>
+        <input class="lf__i ym-disable-keys" id="lead-name" name="name" type="text" autocomplete="name" maxlength="100" aria-describedby="lead-name-err" />
+        <p class="lf__err" id="lead-name-err" aria-live="polite"></p>
+      </div>
+
+      <div class="lf__f ym-hide-content">
+        <label class="lf__l" for="lead-phone">Телефон</label>
+        <div class="lf__tel">
+          <div class="lf__cc">
+            <span data-lead-code aria-hidden="true">+992</span>
+            <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"></path></svg>
+            <select id="lead-code" name="code" aria-label="Код страны">
+              {COUNTRY_CODES.map((c, i) => <option value={c.code} selected={i === 0}>{c.label} {c.code}</option>)}
+            </select>
+          </div>
+          <input class="lf__i ym-disable-keys" id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" placeholder="93 123 45 67" aria-describedby="lead-phone-err" />
+        </div>
+        <p class="lf__err" id="lead-phone-err" aria-live="polite"></p>
+      </div>
+
+      <div class="lf__f ym-hide-content" data-lead-visit hidden>
+        <label class="lf__l" for="lead-visit">Удобные день и время показа</label>
+        <input class="lf__i ym-disable-keys" id="lead-visit" name="visit_at" type="datetime-local" disabled aria-describedby="lead-visit-hint lead-visit-err" />
+        <p class="lf__hint" id="lead-visit-hint">Время Душанбе. Покажем квартиру в доме или по видеосвязи.</p>
+        <p class="lf__err" id="lead-visit-err" aria-live="polite"></p>
+      </div>
+
+      <div class="lf__f ym-hide-content">
+        <label class="lf__l" for="lead-comment">Комментарий <span>— по желанию</span></label>
+        <textarea class="lf__i ym-disable-keys lf__ta" id="lead-comment" name="comment" rows="2" maxlength="1000" aria-describedby="lead-comment-err"></textarea>
+        <p class="lf__err" id="lead-comment-err" aria-live="polite"></p>
+      </div>
+
+      <!-- Ловушка для ботов: людям не видна и не достаётся с клавиатуры -->
+      <div class="lf__trap" aria-hidden="true">
+        <label for="lead-website">Сайт</label>
+        <input id="lead-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div class="lf__fail ym-hide-content" data-lead-fail role="alert" hidden>
+        <p><b>Не удалось отправить.</b> Напишите нам в WhatsApp — текст заявки уже готов.</p>
+        <button class="btn lf__btn" type="button" data-lead-wa>
+          <span>Написать в WhatsApp</span>
+          <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+        </button>
+      </div>
+
+      <button class="btn lf__btn lf__go" type="submit" data-lead-submit>
+        <span data-lead-submit-text>Отправить</span>
+        <svg class="ico lf__arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
+        <svg class="ico lf__spin" aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 6 6"></path></svg>
+      </button>
+      <p class="lf__consent">Отправляя форму, вы соглашаетесь на <a href="/privacy/" target="_blank" rel="noopener">обработку персональных данных</a></p>
+    </form>
+
+    <div class="lf__done" data-lead-done hidden>
+      <svg class="lf__ok" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22.5"></circle><path d="M15 24.5l6.5 6.5L33.5 18"></path></svg>
+      <p tabindex="-1" data-lead-done-text>Отправлено. Номер заявки — <b class="num" data-lead-number></b>. Мы свяжемся с вами: {SITE.hours}.</p>
+      <button class="btn lf__btn" type="button" data-lead-done-close>Закрыть</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { captureAttribution } from '../scripts/attribution';
+  import { initLeadForms } from '../scripts/lead-form';
+
+  const api = (import.meta.env.PUBLIC_CRM_API ?? '').trim();
+  if (api) {
+    try {
+      captureAttribution(new URL(location.href), document.referrer, Date.now(), localStorage);
+    } catch {
+      /* хранилище недоступно (приватный режим) — заявка уйдёт без UTM */
+    }
+    initLeadForms(api);
+  }
+</script>
+
+<style>
+  .lf {
+    --lf-bg: var(--paper);
+    --lf-fg: var(--ink);
+    --lf-muted: var(--muted);
+    --lf-line: var(--line-strong);
+    --lf-field: #fff;
+    --lf-focus: var(--ink);
+    --lf-err: #a8321f;
+    --lf-accent: var(--copper-dark);
+    --lf-btn: var(--ink);
+    --lf-btn-fg: #fff;
+    --lf-btn-hover: #1c2e41;
+    --lf-rise: 14px;
+    width: min(520px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-top: 3px solid var(--copper);
+    background: var(--lf-bg);
+    color: var(--lf-fg);
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 30px 80px rgba(8, 14, 21, 0.35);
+  }
+  .lf::backdrop {
+    background: rgba(15, 27, 40, 0.62);
+  }
+  /* Тёмные страницы (выбор этажа, квартира): окно тоже тёмное */
+  :global(html.tone-dark) .lf {
+    --lf-bg: #18293a;
+    --lf-fg: #fff;
+    --lf-muted: rgba(255, 255, 255, 0.7);
+    --lf-line: rgba(255, 255, 255, 0.36);
+    --lf-field: rgba(255, 255, 255, 0.06);
+    --lf-focus: #fff;
+    --lf-err: #ffb4a3;
+    --lf-accent: var(--copper-light);
+    --lf-btn: var(--paper);
+    --lf-btn-fg: var(--ink);
+    --lf-btn-hover: #fff;
+    color-scheme: dark;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 30px 80px rgba(0, 0, 0, 0.5);
+  }
+  :global(html.tone-dark) .lf::backdrop {
+    background: rgba(4, 9, 14, 0.78);
+  }
+  :global(html.tone-dark) .lf :focus-visible {
+    outline-color: #fff;
+  }
+  /* Страница под окном не прокручивается */
+  :global(html:has(#lead[open])) {
+    overflow: hidden;
+  }
+
+  .lf__in {
+    padding: 24px 28px 26px;
+  }
+  .lf__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .lf__head-t {
+    flex: 1;
+    min-width: 0;
+  }
+  .lf__eyebrow {
+    color: var(--lf-accent);
+    letter-spacing: 0.16em;
+  }
+  .lf__h {
+    margin-top: 6px;
+    font-family: var(--f-display);
+    font-weight: 400;
+    font-size: clamp(26px, 6vw, 32px);
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .lf__note {
+    margin-top: 6px;
+    font-size: 15px;
+    color: var(--lf-muted);
+    text-wrap: pretty;
+  }
+  .lf__x {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -8px -12px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .lf__x .ico {
+    width: 18px;
+    height: 18px;
+  }
+  .lf__x:hover {
+    color: var(--lf-accent);
+  }
+
+  .lf__form {
+    margin-top: 20px;
+  }
+  .lf__f + .lf__f {
+    margin-top: 16px;
+  }
+  .lf__l {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .lf__l span {
+    font-weight: 400;
+    color: var(--lf-muted);
+  }
+  .lf__i {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--lf-line);
+    border-radius: 0;
+    background: var(--lf-field);
+    color: inherit;
+    font: inherit;
+    font-size: 16px; /* меньше 16px — iPhone увеличивает страницу при вводе */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .lf__i::placeholder {
+    color: var(--lf-muted);
+    opacity: 0.75;
+  }
+  .lf__i:focus {
+    outline: none;
+    border-color: var(--lf-focus);
+    box-shadow: inset 0 0 0 1px var(--lf-focus);
+  }
+  .lf__ta {
+    height: auto;
+    min-height: 80px;
+    padding: 13px 14px;
+    line-height: 1.4;
+    resize: vertical;
+  }
+  .lf__f.is-bad .lf__i,
+  .lf__f.is-bad .lf__cc {
+    border-color: var(--lf-err);
+  }
+  .lf__err {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--lf-err);
+  }
+  .lf__err:empty {
+    margin-top: 0;
+  }
+  .lf__hint {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--lf-muted);
+  }
+
+  .lf__tel {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  .lf__cc {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px 0 14px;
+    border: 1px solid var(--lf-line);
+    border-right: 0;
+    background: var(--lf-field);
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .lf__cc .ico {
+    margin-left: auto;
+    width: 14px;
+    height: 14px;
+    opacity: 0.7;
+  }
+  /* Настоящий список кодов поверх подписи: открывается системный выбор */
+  .lf__cc select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .lf__cc:has(select:focus-visible) {
+    border-color: var(--lf-focus);
+    box-shadow: inset 0 0 0 1px var(--lf-focus);
+    border-right: 1px solid var(--lf-focus);
+  }
+
+  .lf__trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .lf__btn {
+    width: 100%;
+    background: var(--lf-btn);
+    color: var(--lf-btn-fg);
+  }
+  .lf__btn:hover {
+    background: var(--lf-btn-hover);
+    color: var(--lf-btn-fg);
+  }
+  .lf__go {
+    margin-top: 22px;
+  }
+  .lf__go:disabled {
+    cursor: progress;
+    opacity: 0.75;
+  }
+  .lf__spin {
+    display: none;
+  }
+  [aria-busy='true'] .lf__arrow {
+    display: none;
+  }
+  [aria-busy='true'] .lf__spin {
+    display: block;
+    animation: lead-spin 0.8s linear infinite;
+  }
+  /* После сбоя «Отправить ещё раз» — второстепенная кнопка, главная — WhatsApp */
+  .is-failed .lf__go {
+    border-color: var(--lf-line);
+    background: transparent;
+    color: inherit;
+    font-weight: 500;
+  }
+  .is-failed .lf__go:hover {
+    border-color: var(--lf-focus);
+    background: transparent;
+    color: inherit;
+  }
+  .lf__consent {
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--lf-muted);
+  }
+  .lf__consent a {
+    color: inherit;
+  }
+  .lf__consent a:hover {
+    color: var(--lf-accent);
+  }
+
+  .lf__fail {
+    margin-top: 20px;
+    padding: 14px 16px 16px;
+    border-left: 3px solid var(--copper);
+    background: rgba(192, 122, 62, 0.12);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .lf__fail b {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 16px;
+  }
+  .lf__fail .lf__btn {
+    margin-top: 14px;
+  }
+
+  .lf__done {
+    margin-top: 22px;
+  }
+  .lf__ok {
+    width: 48px;
+    height: 48px;
+    fill: none;
+    stroke: var(--lf-accent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .lf__done p {
+    margin-top: 16px;
+    font-size: 18px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .lf__done p:focus {
+    outline: none;
+  }
+  .lf__done b {
+    font-size: 1.15em;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .lf__done .lf__btn {
+    justify-content: center;
+    margin-top: 24px;
+  }
+
+  /* Телефон: окно выезжает снизу на всю ширину */
+  @media (max-width: 599px) {
+    .lf {
+      --lf-rise: 48px;
+      width: 100%;
+      max-height: calc(100dvh - 16px);
+      margin: auto 0 0;
+    }
+    .lf__in {
+      padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+    }
+    .lf__x {
+      margin-right: -10px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lf[open] {
+      animation: lead-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .lf[open]::backdrop {
+      animation: lead-fade 0.32s ease;
+    }
+  }
+  @keyframes lead-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--lf-rise));
+    }
+  }
+  @keyframes lead-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes lead-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+</style>

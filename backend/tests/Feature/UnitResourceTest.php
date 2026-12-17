@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Enums\UnitStatus;
+use App\Filament\Pages\PricingSettings;
 use App\Filament\Resources\Units\Pages\CreateUnit;
 use App\Filament\Resources\Units\Pages\EditUnit;
 use App\Filament\Resources\Units\Pages\ListUnits;
@@ -13,6 +14,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Units\UnitImporter;
 use Database\Seeders\ProjectSeeder;
+use Illuminate\Http\UploadedFile;
 
 use function Pest\Livewire\livewire;
 
@@ -102,7 +104,7 @@ it('requires a reason for status actions', function () use ($as) {
     expect($this->unit->fresh()->status)->toBe(UnitStatus::Free);
 });
 
-it('shows who changed the custom price and from what to what', function () use ($as) {
+it('shows who changed the custom price and from what to what', function () {
     $director = User::factory()->withMfa()->create(['role' => Role::Director, 'name' => 'Фарход Руководитель']);
     $this->actingAs($director);
     $this->unit->update(['custom_price' => 400000]);
@@ -139,7 +141,7 @@ it('prices a lot created in the admin once a commercial rate is set', function (
     $lot = Unit::firstWhere('code', '1-01');
     expect((float) $lot->price_area)->toBe(80.5);
     $floor1->rates()->where('unit_type', 'commercial')->delete();
-    livewire(\App\Filament\Pages\PricingSettings::class)->fillForm(['rates_commercial' => ['1' => 9000]])->call('save')->assertHasNoFormErrors();
+    livewire(PricingSettings::class)->fillForm(['rates_commercial' => ['1' => 9000]])->call('save')->assertHasNoFormErrors();
     expect($lot->fresh()->price)->toBe((int) round(80.5 * 9000))->and($lot->fresh()->price)->not->toBe(0);
 });
 
@@ -155,11 +157,11 @@ it('defaults a missing price area to the area on save', function () {
 it('rejects an SVG plan upload for a lot', function () use ($as) {
     $as(Role::Director);
     $floor1 = Floor::firstWhere('key', '1')->id;
-    $svg = \Illuminate\Http\UploadedFile::fake()->createWithContent('plan.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    $svg = UploadedFile::fake()->createWithContent('plan.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
     livewire(CreateUnit::class)->fillForm(['floor_id' => $floor1, 'area' => 50, 'plan_image' => $svg])
         ->call('create')->assertHasFormErrors(['plan_image']);
     expect(Unit::where('type', 'commercial')->count())->toBe(0);
-    $png = \Illuminate\Http\UploadedFile::fake()->image('plan.png', 100, 100);
+    $png = UploadedFile::fake()->image('plan.png', 100, 100);
     livewire(CreateUnit::class)->fillForm(['floor_id' => $floor1, 'area' => 50, 'plan_image' => $png])
         ->call('create')->assertHasNoFormErrors();
 });

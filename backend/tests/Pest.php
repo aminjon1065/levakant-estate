@@ -1,5 +1,11 @@
 <?php
 
+use App\Enums\Role;
+use App\Models\Client;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Units\UnitImporter;
+use Database\Seeders\ProjectSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +50,26 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+function seedSales(): void
 {
-    // ..
+    test()->seed(ProjectSeeder::class);
+    app(UnitImporter::class)->import(Project::current(), json_decode(file_get_contents(database_path('data/units.json')), true));
+}
+
+function director(): User
+{
+    return User::factory()->withMfa()->create(['role' => Role::Director]);
+}
+
+function manager(string $name = 'Менеджер'): User
+{
+    return User::factory()->create(['role' => Role::Manager, 'name' => $name]);
+}
+
+function clientWith(string $phone = '+992931234567', ?User $manager = null, string $name = 'Фарход'): Client
+{
+    $client = Client::factory()->create(['name' => $name, 'manager_id' => $manager?->id]);
+    $client->phones()->create(['phone' => $phone]);
+
+    return $client;
 }

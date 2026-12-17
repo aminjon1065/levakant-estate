@@ -6,6 +6,7 @@ use App\Models\Floor;
 use App\Models\FloorRate;
 use App\Models\Unit;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\CauserResolver;
 use Spatie\Activitylog\Facades\LogBatch;
@@ -67,7 +68,7 @@ class BulkPriceChange
         }
     }
 
-    /** @return \Illuminate\Database\Eloquent\Builder<Unit> */
+    /** @return Builder<Unit> */
     private function units(BulkPriceInput $in)
     {
         return Unit::query()

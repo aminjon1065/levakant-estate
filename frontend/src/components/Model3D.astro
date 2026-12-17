@@ -96,6 +96,7 @@ const data = {
 
 <script>
   import { BASE, page, fmt } from '../scripts/common';
+  import { goal } from '../scripts/analytics';
   import TREES from '../data/trees3d.json';
   import BLOCKS from '../data/town3d.json';
 
@@ -227,6 +228,7 @@ const data = {
     async function start() {
       if (started) return;
       started = true;
+      goal('model_open');
       try {
         await loadScript(BASE + '3d/lv3d.js');
         const LV3D = (window as any).LV3D;

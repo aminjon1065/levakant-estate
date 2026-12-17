@@ -3,6 +3,7 @@ import { SITE, waLink } from '../lib/site';
 
 const wa = waLink('Здравствуйте! Пришлите, пожалуйста, цены и планировки Retan Plaza.');
 const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
 ---
 
 <footer class="ft" id="contacts">
@@ -15,6 +16,14 @@ const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
           <span>Написать в WhatsApp</span>
           <svg class="ico" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"></path></svg>
         </a>
+        {
+          hasApi && (
+            <button class="btn btn--line-light" type="button" data-lead="callback" aria-haspopup="dialog">
+              <span>Перезвоните мне</span>
+              <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" style="stroke-width:2.1"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+            </button>
+          )
+        }
       </div>
     </div>
     <dl class="ft__dl">
@@ -34,12 +43,16 @@ const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
         <dt>Застройщик</dt>
         <dd>{SITE.developer}</dd>
       </div>
+      <div>
+        <dt>Для бизнеса</dt>
+        <dd><a href="/kommercia/">Коммерческие помещения</a></dd>
+      </div>
     </dl>
   </div>
   <div class="wrap ft__note">
     <p>Изображения — архитектурная визуализация, эскизный проект 2026. Площади — по планам проекта. Наличие квартир подтверждает отдел продаж.</p>
     <p>В 3D-сцене: улицы и контуры зданий — © участники <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a> (ODbL); пешеход — Cesium Man © Cesium (CC BY 4.0, изменён); машины — PSX Style Cars, GGBotNet (CC0).</p>
-    <p>© RETAN PLAZA</p>
+    <p class="ft__end"><a href="/privacy/">Политика конфиденциальности</a><span>© RETAN PLAZA</span></p>
   </div>
 </footer>
 
@@ -71,7 +84,13 @@ const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
     text-wrap: balance;
   }
   .ft__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-top: 24px;
+  }
+  .ft__cta .btn--line-light:focus-visible {
+    outline-color: #fff;
   }
   .ft__dl {
     flex: 1 1 320px;
@@ -102,5 +121,14 @@ const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
   }
   .ft__note p:first-child {
     max-width: 70ch;
+  }
+  .ft__end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+  /* Тёмная страница того же цвета, что и подвал, — отделяем его линией */
+  :global(html.tone-dark) .ft {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
   }
 </style>

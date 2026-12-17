@@ -8,10 +8,15 @@ interface Props {
   step?: 1 | 2 | 3;
   /** Показать шаги без отметки текущего — для страниц вне цепочки выбора. */
   steps?: boolean;
+  /** Текст сообщения кнопки WhatsApp. */
+  waText?: string;
 }
 
-const { tone = 'dark', step, steps = false } = Astro.props;
-const wa = waLink('Здравствуйте! Интересует квартира в Retan Plaza.');
+const { tone = 'dark', step, steps = false, waText = 'Здравствуйте! Интересует квартира в Retan Plaza.' } = Astro.props;
+const wa = waLink(waText);
+const hasApi = Boolean(import.meta.env.PUBLIC_CRM_API);
+// Меню есть и на внутренних страницах: разделы главной — через «/#…»
+const onCommerce = Astro.url.pathname === '/kommercia/';
 ---
 
 <header class:list={['hd', `hd--${tone}`]}>
@@ -39,9 +44,10 @@ const wa = waLink('Здравствуйте! Интересует квартир
     ) : (
       <nav class="hd__nav" aria-label="Разделы">
         <a href="/etazh/">Квартиры</a>
-        <a href="#model">Дом в 3D</a>
-        <a href="#prices">Цены и рассрочка</a>
-        <a href="#contacts">Контакты</a>
+        <a href="/kommercia/" aria-current={onCommerce ? 'page' : undefined}>Коммерция</a>
+        <a href="/#model">Дом в 3D</a>
+        <a href="/#prices">Цены и рассрочка</a>
+        <a class="hd__opt" href="#contacts">Контакты</a>
       </nav>
     )
   }
@@ -52,6 +58,14 @@ const wa = waLink('Здравствуйте! Интересует квартир
       <span class="hd__fav-t">Семейный выбор</span>
       <span class="num" data-fav-count>0</span>
     </a>
+    {
+      hasApi && (
+        <button class="hd__cb" type="button" data-lead="callback" aria-haspopup="dialog" title="Перезвоните мне">
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24" style="stroke-width:2.1"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+          <span class="hd__cb-t">Перезвоните мне</span>
+        </button>
+      )
+    }
     <a class="hd__wa" href={wa} rel="noopener">WhatsApp</a>
   </div>
 </header>
@@ -122,7 +136,8 @@ const wa = waLink('Здравствуйте! Интересует квартир
     font-size: 13px;
     letter-spacing: 0.08em;
   }
-  .hd__steps [aria-current='step'] {
+  .hd__steps [aria-current='step'],
+  .hd__nav [aria-current='page'] {
     border-bottom-color: var(--copper);
   }
   .hd--dark .hd__steps a:not([aria-current]),
@@ -144,6 +159,7 @@ const wa = waLink('Здравствуйте! Интересует квартир
     gap: 10px;
   }
   .hd__fav,
+  .hd__cb,
   .hd__wa {
     display: flex;
     align-items: center;
@@ -152,8 +168,16 @@ const wa = waLink('Здравствуйте! Интересует квартир
     padding: 0 16px;
     white-space: nowrap;
   }
-  .hd__fav {
+  .hd__fav,
+  .hd__cb {
     border: 1px solid var(--line-strong);
+  }
+  .hd__cb {
+    background: none;
+    cursor: pointer;
+  }
+  .hd__cb:hover {
+    border-color: currentColor;
   }
   .hd__fav .num {
     font-size: 15px;
@@ -162,12 +186,47 @@ const wa = waLink('Здравствуйте! Интересует квартир
     background: var(--ink);
     color: #fff !important;
   }
-  .hd--light .hd__fav {
+  .hd--light .hd__fav,
+  .hd--light .hd__cb {
     border-color: rgba(255, 255, 255, 0.55);
+  }
+  .hd--light .hd__cb:hover {
+    border-color: #fff;
   }
   .hd--light .hd__wa {
     background: #fff;
     color: var(--ink) !important;
+  }
+
+  /* Меню из пяти пунктов, «Семейный выбор», с сервером продаж ещё «Перезвоните мне» — шапке тесно.
+     Ширина шапки зависит от страницы (на главной она уже экрана), поэтому смотрим на неё саму: сначала уходит
+     пункт «Контакты» (кнопки связи — рядом, подвал — внизу страницы), затем «Перезвоните мне» становится значком,
+     затем прячется подпись «Семейный выбор» */
+  .hd {
+    container: hd / inline-size;
+  }
+  @container hd (max-width: 1219px) {
+    .hd__nav .hd__opt {
+      display: none;
+    }
+  }
+  @container hd (max-width: 1119px) {
+    .hd__cb {
+      padding: 0 13px;
+    }
+    .hd__cb-t {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @container hd (max-width: 979px) {
+    .hd__fav-t {
+      display: none;
+    }
   }
 
   @media (max-width: 899px) {
@@ -176,6 +235,7 @@ const wa = waLink('Здравствуйте! Интересует квартир
     }
     .hd__nav,
     .hd__steps,
+    .hd__cb,
     .hd__wa,
     .hd__fav-t {
       display: none;

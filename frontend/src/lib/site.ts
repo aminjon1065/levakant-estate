@@ -15,6 +15,9 @@ export const SITE = {
   hours: 'пн–сб, 9:00–18:00',
 };
 
+/** Номера счётчиков. Пусто — счётчик не подключается и на страницах его кода нет. */
+export const ANALYTICS = { metrika: '', ga4: '' };
+
 /** Цена за м² по плану этажа, сомони. */
 export const PRICE_PER_M2 = { typ: 5500, f9: 5800, ph: 6200 } as const;
 
@@ -24,6 +27,9 @@ export const INSTALLMENT = {
   months: [6, 12, 18, 24],
   fullPayDiscount: 5, // скидка при оплате сразу, %
 };
+
+/** Срок брони по умолчанию, дней (живое значение приходит из API наличия). */
+export const BOOKING_DAYS = 7;
 
 export const waLink = (text: string) =>
   `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;

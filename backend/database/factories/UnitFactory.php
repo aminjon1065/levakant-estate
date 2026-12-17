@@ -28,7 +28,7 @@ class UnitFactory extends Factory
             'code' => $number,
             'number' => $number,
             'type' => UnitType::Apartment,
-            'position' => fn () => fake()->unique()->numberBetween(1, 100000),
+            'position' => fn () => fake()->unique()->numberBetween(1, 65535), // unsignedSmallInteger
             'rooms' => fake()->numberBetween(1, 4),
             'area' => $area,
             'price_area' => $area,

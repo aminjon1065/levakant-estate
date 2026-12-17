@@ -7,6 +7,7 @@ use App\Models\Floor;
 use App\Models\FloorRate;
 use App\Models\Project;
 use App\Models\Unit;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -66,7 +67,7 @@ class InventorySnapshot
             Unit::where('project_id', $project->id)->max('updated_at'),
             FloorRate::whereIn('floor_id', $floors->pluck('id'))->max('updated_at'),
             $project->updated_at,
-        ])->filter()->map(fn ($d) => $d instanceof \DateTimeInterface ? \Illuminate\Support\Carbon::instance($d) : \Illuminate\Support\Carbon::parse($d))->max();
+        ])->filter()->map(fn ($d) => $d instanceof \DateTimeInterface ? Carbon::instance($d) : Carbon::parse($d))->max();
 
         return [
             'project' => $project->slug,
@@ -77,6 +78,7 @@ class InventorySnapshot
                 'months' => $project->installment_months,
                 'full_pay_discount' => $project->full_pay_discount,
             ],
+            'booking_days' => (int) $project->booking_days,
             'rates' => ['apartment' => $apartment, 'commercial' => $commercial],
             'units' => $units,
         ];

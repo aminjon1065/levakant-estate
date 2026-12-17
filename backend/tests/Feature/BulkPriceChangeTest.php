@@ -19,8 +19,7 @@ beforeEach(function () {
     $this->bulk = app(BulkPriceChange::class);
 });
 $floors = fn (array $keys) => Floor::whereIn('key', $keys)->pluck('id')->all();
-$input = fn (array $keys, string $mode, float $v, bool $custom = false, UnitType $t = UnitType::Apartment) =>
-    new BulkPriceInput(Project::current(), $floors($keys), $t, $mode, $v, $custom);
+$input = fn (array $keys, string $mode, float $v, bool $custom = false, UnitType $t = UnitType::Apartment) => new BulkPriceInput(Project::current(), $floors($keys), $t, $mode, $v, $custom);
 $price = fn (string $code) => Unit::firstWhere('code', $code)->price;
 
 it('previews +3% on floors 5–8 without writing', function () use ($input, $price) {

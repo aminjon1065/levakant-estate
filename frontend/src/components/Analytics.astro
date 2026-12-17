@@ -1,0 +1,16 @@
+---
+// Счётчики в <head>. Пустой номер — ничего не выводится.
+import { ANALYTICS } from '../lib/site';
+
+const ym = ANALYTICS.metrika.trim();
+const ga = ANALYTICS.ga4.trim();
+// Номера идут в код страницы — пропускаем только то, что похоже на номер
+const ymId = /^\d+$/.test(ym) ? ym : '';
+const gaId = /^[A-Za-z0-9-]+$/.test(ga) ? ga : '';
+const ymCode = `(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(${ymId},"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});`;
+const gaCode = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","${gaId}");`;
+---
+
+{ymId && <script is:inline set:html={ymCode} />}
+{gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />}
+{gaId && <script is:inline set:html={gaCode} />}

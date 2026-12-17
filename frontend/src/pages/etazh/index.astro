@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Header from '../../components/Header.astro';
 import BottomBar from '../../components/BottomBar.astro';
+import Footer from '../../components/Footer.astro';
 import { INSTALLMENT } from '../../lib/site';
 import { zones, layoutById, FLOORS, COMMERCE_FLOORS, PLANS, price, monthly, type PlanKey } from '../../lib/data';
 import { fmt, area } from '../../lib/format';
@@ -209,6 +210,7 @@ const description = 'Планы этажей со всеми квартирам�
     }
   </div>
 
+  <Footer />
   <BottomBar current="flats" />
 </Base>
 

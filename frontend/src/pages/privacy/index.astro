@@ -1,0 +1,254 @@
+---
+import Base from '../../layouts/Base.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import BottomBar from '../../components/BottomBar.astro';
+import { SITE, waLink } from '../../lib/site';
+
+// Факты — по тому, как устроены сайт и система продаж (форма заявки, учёт кликов WhatsApp, Telegram,
+// резервные копии, удаление по просьбе). Меняется система — меняется и этот текст.
+const tel = 'tel:' + SITE.phone.replace(/[^+\d]/g, '');
+const wa = waLink('Здравствуйте! У меня вопрос о моих персональных данных.');
+
+const title = 'Политика обработки персональных данных — Retan Plaza';
+const description = 'Какие данные получает сайт Retan Plaza, зачем, где они хранятся, кому передаются и как попросить их удалить.';
+---
+
+<!-- Текст подготовлен для проверки юристом заказчика -->
+<Base title={title} description={description}>
+  <div class="wrap pv">
+    <Header />
+
+    <main>
+      <div class="pv__top">
+        <div class="eyebrow">Retan Plaza</div>
+        <h1 class="display pv__h">Политика обработки персональных данных</h1>
+        <p class="pv__date">Редакция от 16.12.2026</p>
+        <p class="pv__lead">
+          Здесь написано, какие данные получает сайт Retan Plaza, зачем они нужны, где хранятся и как попросить их удалить. Отправляя заявку на сайте, вы соглашаетесь на обработку данных так, как описано ниже.
+        </p>
+      </div>
+
+      <section class="pv__sec" aria-labelledby="pv-who">
+        <div>
+          <div class="num pv__n">01</div>
+          <h2 id="pv-who">Кто обрабатывает данные</h2>
+        </div>
+        <div class="pv__body">
+          <p>{SITE.developer} — застройщик дома Retan Plaza.</p>
+          <dl class="pv__dl">
+            <div>
+              <dt>Телефон и WhatsApp</dt>
+              <dd><a href={tel}>{SITE.phone}</a></dd>
+            </div>
+            <div>
+              <dt>Часы работы</dt>
+              <dd>{SITE.hours}</dd>
+            </div>
+            <div class="pv__wide">
+              <dt>Адрес</dt>
+              <dd>{SITE.address}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-what">
+        <div>
+          <div class="num pv__n">02</div>
+          <h2 id="pv-what">Какие данные мы получаем</h2>
+        </div>
+        <div class="pv__body">
+          <ul>
+            <li><b>Из формы заявки</b> — имя, телефон и комментарий, если вы его оставили. Для записи на показ — удобные день и время. Ещё — о какой квартире или помещении заявка.</li>
+            <li><b>Вместе с заявкой</b> — страница, с которой она отправлена, метки UTM, адрес сайта, с которого вы пришли, и номер посетителя в Яндекс Метрике и Google Analytics (_ym_uid и _ga).</li>
+            <li><b>Когда вы нажимаете кнопку WhatsApp</b> — короткий код, который добавляется к тексту сообщения, страница, квартира или планировка и метки UTM. Имени и телефона сайт при этом не получает. Само сообщение уходит через WhatsApp, его текст на наш сервер не попадает.</li>
+            <li><b>Когда вы звоните или пишете в отдел продаж</b> — менеджер вносит в систему продаж ваше имя, телефон и заметки о разговоре, а при брони или сделке — их условия.</li>
+            <li><b>В вашем браузере</b> на 30 дней запоминаются метки UTM и адрес сайта, с которого вы пришли в первый раз. Имя и телефон в браузере не сохраняются.</li>
+            <li><b>От счётчиков Яндекс Метрики и Google Analytics</b> — когда они подключены, они ставят в вашем браузере свои файлы cookie и записывают, какие страницы вы открывали и что нажимали. Метрика также делает записи сеансов (вебвизор): по ним видно, как вы двигались по странице. То, что вы вводите в форму заявки (имя, телефон, комментарий, время показа), в эти записи не попадает. Счётчики видят, по каким ссылкам вы переходите, в том числе на другие сайты, например в WhatsApp; в ссылках, которые видят счётчики, нет ни имени, ни телефона. Только если заявка не отправилась, кнопка «Написать в WhatsApp» открывает сообщение с текстом заявки — именем, телефоном и комментарием, — и этот текст счётчики не видят.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-why">
+        <div>
+          <div class="num pv__n">03</div>
+          <h2 id="pv-why">Зачем</h2>
+        </div>
+        <div class="pv__body">
+          <p>Чтобы ответить на заявку и вести продажу: перезвонить, договориться о показе, оформить бронь и сделку. Метки UTM и номера посетителя показывают, откуда пришла заявка.</p>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-where">
+        <div>
+          <div class="num pv__n">04</div>
+          <h2 id="pv-where">Где хранятся</h2>
+        </div>
+        <div class="pv__body">
+          <p>Заявки и данные клиентов хранятся в системе продаж на сервере Hostinger за пределами Таджикистана. Резервные копии могут также храниться у поставщика облачного хранилища за пределами Таджикистана.</p>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-whom">
+        <div>
+          <div class="num pv__n">05</div>
+          <h2 id="pv-whom">Кому передаются</h2>
+        </div>
+        <div class="pv__body">
+          <ul>
+            <li>
+              <b>Telegram</b> — уведомления отделу продаж о заявках и бронях и напоминания связаться с клиентом. В них есть ваше имя, а в заявках и напоминаниях — ещё и телефон. Если у вас уже есть ответственный менеджер, в общем чате отдела телефон скрыт частично и комментария к заявке нет: полностью их получает только этот менеджер, в личном сообщении. Пока менеджера нет, общий чат видит заявку и напоминание полностью, чтобы вас быстрее взяли в работу.
+            </li>
+            <li><b>Яндекс Метрика и Google Analytics</b> — статистика посещений сайта. Они работают, когда подключены, ставят свои файлы cookie и записывают посещения и действия на сайте. Метрика также записывает сеансы (вебвизор); то, что вы вводите в форму заявки, из записей исключено.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-time">
+        <div>
+          <div class="num pv__n">06</div>
+          <h2 id="pv-time">Сколько хранятся</h2>
+        </div>
+        <div class="pv__body">
+          <ul>
+            <li>Пока вы не попросите их удалить (<a href="#pv-erase">раздел 07</a>). Данные по броням и сделкам — столько, сколько требует закон.</li>
+            <li>Уведомления, которые не удалось доставить в Telegram, удаляются через 7 дней.</li>
+            <li>
+              Резервные копии базы зашифрованы. Все копии хранятся 30 дней, затем остаётся по одной копии в день ещё на 16 дней, по одной в неделю — на 8 недель, по одной в месяц — на 4 месяца и по одной в год — на 2 года. Старые копии постепенно заменяются новыми, и удалённые данные уходят из копий вместе с ними — самое позднее примерно через 2 года и 7 месяцев.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="pv__sec" aria-labelledby="pv-erase">
+        <div>
+          <div class="num pv__n">07</div>
+          <h2 id="pv-erase">Как попросить удалить данные</h2>
+        </div>
+        <div class="pv__body">
+          <p>Позвоните по номеру <a href={tel}>{SITE.phone}</a> ({SITE.hours}) или <a href={wa} rel="noopener">напишите в WhatsApp</a>.</p>
+          <p>Руководитель отдела продаж удалит ваше имя, телефоны, заметки и тексты заявок, в том числе из журнала изменений. В системе останутся только обезличенные записи о заявках и отметка, что данные удалены по вашей просьбе.</p>
+          <p>Если на ваше имя оформлялись бронь или сделка, удалить данные по просьбе нельзя.</p>
+          <p>Переписка в WhatsApp и уведомления, которые уже пришли в Telegram, остаются в этих приложениях.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <Footer />
+  <BottomBar />
+</Base>
+
+<style>
+  .pv {
+    padding-bottom: clamp(40px, 6vw, 80px);
+  }
+  .pv__top {
+    max-width: 760px;
+    margin-top: 28px;
+    padding-bottom: clamp(28px, 4vw, 48px);
+  }
+  .pv__h {
+    margin-top: 8px;
+    font-size: clamp(28px, 3.3vw, 44px);
+    text-wrap: balance;
+  }
+  .pv__date {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .pv__lead {
+    margin-top: 16px;
+    max-width: 62ch;
+    font-size: 17px;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+
+  /* Разделы — как «Почему здесь удобно жить» на главной: номер, заголовок, линия сверху */
+  .pv__sec {
+    display: grid;
+    gap: 10px 40px;
+    padding: 20px 0 26px;
+    border-top: 1px solid var(--line);
+  }
+  .pv__n {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: var(--copper-dark);
+  }
+  .pv__sec h2 {
+    margin-top: 6px;
+    font-family: var(--f-display);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .pv__body {
+    max-width: 68ch;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .pv__body p + p,
+  .pv__body p + dl {
+    margin-top: 12px;
+  }
+  .pv__body b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .pv__body ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pv__body li {
+    position: relative;
+    padding-left: 22px;
+  }
+  .pv__body li + li {
+    margin-top: 12px;
+  }
+  .pv__body li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.8em;
+    width: 10px;
+    height: 1px;
+    background: var(--copper);
+  }
+  .pv__dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 14px 32px;
+  }
+  .pv__wide {
+    grid-column: 1 / -1;
+  }
+  .pv__dl dt {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pv__dl dd {
+    margin-top: 2px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  @media (min-width: 900px) {
+    .pv__sec {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+  @media (max-width: 899px) {
+    .pv__top {
+      margin-top: 12px;
+    }
+  }
+</style>

@@ -12,12 +12,12 @@ use Closure;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Livewire\Attributes\Locked;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Spatie\Activitylog\Facades\LogBatch;
 
 class PricingSettings extends Page
@@ -79,6 +79,9 @@ class PricingSettings extends Page
             'installment_months' => implode(', ', $project->installment_months ?? []),
             'full_pay_discount' => $project->full_pay_discount,
             'terrace_coef' => (float) $project->terrace_coef,
+            'booking_days' => $project->booking_days,
+            'booking_max_days' => $project->booking_max_days,
+            'manager_discount_limit' => $project->manager_discount_limit,
         ];
         foreach ($floors as $floor) {
             $type = $this->typeOf($floor);
@@ -109,10 +112,13 @@ class PricingSettings extends Page
             'installment_months' => array_values(array_map('intval', $project->installment_months ?? [])),
             'full_pay_discount' => (int) $project->full_pay_discount,
             'terrace_coef' => round((float) $project->terrace_coef, 3),
+            'booking_days' => (int) $project->booking_days,
+            'booking_max_days' => (int) $project->booking_max_days,
+            'manager_discount_limit' => (int) $project->manager_discount_limit,
         ];
     }
 
-    /** @return \Illuminate\Support\Collection<int, Floor> сверху вниз */
+    /** @return Collection<int, Floor> сверху вниз */
     private function floors()
     {
         return Floor::query()->where('project_id', Project::current()->id)->orderByDesc('level')->get();
@@ -182,6 +188,14 @@ class PricingSettings extends Page
                     ->required()->numeric()->minValue(0)->maxValue(1)->rule('decimal:0,3')
                     ->helperText('Изменение пересчитывает цены всех помещений.'),
             ]),
+            Section::make('Брони и скидки')->columns(3)->schema([
+                TextInput::make('booking_days')->label('Срок брони по умолчанию, дней')
+                    ->required()->numeric()->integer()->minValue(1)->maxValue(60),
+                TextInput::make('booking_max_days')->label('Максимальный срок брони менеджера, дней')
+                    ->required()->numeric()->integer()->minValue(1)->maxValue(90)->gte('booking_days'),
+                TextInput::make('manager_discount_limit')->label('Лимит своей скидки менеджера, %')
+                    ->required()->numeric()->integer()->minValue(0)->maxValue(50),
+            ]),
         ]);
     }
 
@@ -238,6 +252,9 @@ class PricingSettings extends Page
             'installment_months' => self::parseMonths((string) $state['installment_months']),
             'full_pay_discount' => (int) $state['full_pay_discount'],
             'terrace_coef' => round((float) $state['terrace_coef'], 3),
+            'booking_days' => (int) $state['booking_days'],
+            'booking_max_days' => (int) $state['booking_max_days'],
+            'manager_discount_limit' => (int) $state['manager_discount_limit'],
         ];
         $termEdits = array_filter(
             $formTerms,

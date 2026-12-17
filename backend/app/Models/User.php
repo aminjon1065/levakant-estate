@@ -20,7 +20,7 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
 #[Fillable(['name', 'email', 'password', 'role'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'telegram_chat_id', 'telegram_link_hash', 'telegram_link_expires_at'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
@@ -39,6 +39,8 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'telegram_link_expires_at' => 'datetime',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -62,7 +64,18 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        return $this->blocked_at === null;
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    /** Сделка закрепляет сотрудника навсегда: удалить его нельзя, можно закрыть доступ. */
+    public function hasDeals(): bool
+    {
+        return Deal::query()->where('manager_id', $this->id)->orWhere('created_by', $this->id)->exists();
     }
 
     public function getAppAuthenticationHolderName(): string

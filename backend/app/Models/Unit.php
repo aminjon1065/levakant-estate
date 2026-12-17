@@ -2,16 +2,17 @@
 
 namespace App\Models;
 
-use App\Services\Inventory\InventorySnapshot;
 use App\Enums\DealType;
 use App\Enums\UnitStatus;
 use App\Enums\UnitType;
+use App\Services\Inventory\InventorySnapshot;
+use App\Services\Pricing\PriceCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
-use App\Services\Pricing\PriceCalculator;
 
 class Unit extends Model
 {
@@ -70,5 +71,15 @@ class Unit extends Model
     public function floor(): BelongsTo
     {
         return $this->belongsTo(Floor::class);
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
     }
 }
