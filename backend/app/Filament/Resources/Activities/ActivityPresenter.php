@@ -187,6 +187,9 @@ class ActivityPresenter
         if ($activity->event === 'client_erased') {
             return ['Клиент удалён по просьбе'];
         }
+        if ($activity->event === 'manager_released') {
+            return ['Ответственный снят: доступ сотрудника закрыт'];
+        }
 
         if ($activity->event === 'status_changed') {
             $from = UnitStatus::tryFrom((string) ($activity->properties['from'] ?? ''))?->label() ?? '—';

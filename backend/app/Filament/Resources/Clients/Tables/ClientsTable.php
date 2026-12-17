@@ -46,6 +46,7 @@ class ClientsTable
                     ->query(fn (Builder $query) => $query->where('manager_id', auth()->id())),
                 Filter::make('unassigned')->label('Неназначенные')->toggle()
                     ->query(fn (Builder $query) => $query->whereNull('manager_id')),
+                ManagerFilter::make(),
             ]);
     }
 }

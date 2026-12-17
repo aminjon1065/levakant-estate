@@ -17,7 +17,7 @@ class UserAccessActions
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading('Закрыть доступ сотруднику?')
-            ->modalDescription('Он больше не сможет войти, а привязка Telegram будет снята. Сделки и журнал сохранятся.')
+            ->modalDescription('Он больше не сможет войти, а привязка Telegram будет снята. Его клиенты станут неназначенными — их возьмут другие менеджеры. Сделки и журнал сохранятся.')
             ->visible(fn (User $record): bool => ! $record->isBlocked() && (auth()->user()?->can('block', $record) ?? false))
             ->authorize('block')
             ->action(fn (User $record) => app(UserBlocker::class)->block($record));

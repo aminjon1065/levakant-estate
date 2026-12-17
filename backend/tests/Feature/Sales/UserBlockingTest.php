@@ -164,3 +164,48 @@ it('bulk-deletes only users without deals', function () {
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk());
     expect(User::find($seller->id))->not->toBeNull()->and(User::find($clean->id))->toBeNull();
 });
+
+it('releases the blocked manager\'s clients with one journal entry each, and unblock does not restore them', function () {
+    $d = director();
+    $m = manager('Иван');
+    $other = manager('Алишер');
+    $a = clientWith('+992931234561', $m);
+    $b = clientWith('+992931234562', $m);
+    $c = clientWith('+992931234563', $other);
+    $this->actingAs($d);
+
+    app(App\Services\UserBlocker::class)->block($m);
+
+    expect($a->fresh()->manager_id)->toBeNull()->and($b->fresh()->manager_id)->toBeNull()
+        ->and($c->fresh()->manager_id)->toBe($other->id);
+    $released = Activity::where('event', 'manager_released')->orderBy('subject_id')->get();
+    expect($released->pluck('subject_id')->all())->toBe([$a->id, $b->id])
+        ->and($released->pluck('causer_id')->unique()->all())->toBe([$d->id])
+        ->and(Activity::forSubject($a)->where('event', 'updated')->exists())->toBeFalse()
+        ->and(App\Filament\Resources\Activities\ActivityPresenter::changes($released->first()))
+        ->toBe(['Ответственный снят: доступ сотрудника закрыт']);
+    $timeline = App\Filament\Resources\Clients\Schemas\ClientTimeline::entries($a->fresh(), $d);
+    expect($timeline[0]['lines'])->toBe(['Ответственный снят: доступ сотрудника закрыт'])
+        ->and($timeline[0]['who'])->toBe($d->name);
+
+    app(App\Services\UserBlocker::class)->unblock($m);
+    expect($a->fresh()->manager_id)->toBeNull()->and($b->fresh()->manager_id)->toBeNull();
+});
+
+it('puts a new site lead of a released client in another manager\'s unassigned list, and lets them take it', function () {
+    Queue::fake();
+    $m = manager('Иван');
+    $client = clientWith('+992931234567', $m);
+    $this->actingAs(director());
+    app(App\Services\UserBlocker::class)->block($m);
+
+    $lead = app(App\Services\Leads\LeadIntake::class)->fromSite(['type' => 'callback', 'name' => 'Фарход', 'phone' => '+992931234567']);
+    expect($lead->client_id)->toBe($client->id);
+
+    $other = manager('Алишер');
+    expect(app(App\Services\Tasks\TodayTasks::class)->for($other)['unassigned']->pluck('id')->all())->toBe([$lead->id]);
+
+    $this->actingAs($other);
+    livewire(App\Filament\Resources\Leads\Pages\ListLeads::class)->callAction(TestAction::make('take')->table($lead));
+    expect($client->fresh()->manager_id)->toBe($other->id);
+});

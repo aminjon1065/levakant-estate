@@ -224,3 +224,18 @@ it('keeps the administrator out of leads', function () {
     $this->actingAs(User::factory()->withMfa()->create(['role' => Role::Admin]))
         ->get(LeadResource::getUrl('index'))->assertForbidden();
 });
+
+it('filters leads by the client\'s responsible manager: active, blocked and none', function () {
+    $this->actingAs(director());
+    $ivan = manager('Иван');
+    $boris = manager('Борис');
+    $boris->forceFill(['blocked_at' => now()])->save();
+    $a = Lead::factory()->for(clientWith('+992931234561', $ivan))->create();
+    $b = Lead::factory()->for(clientWith('+992931234562', $boris))->create();
+    $c = Lead::factory()->for(clientWith('+992931234563'))->create();
+
+    livewire(ListLeads::class)
+        ->filterTable('manager', $ivan->id)->assertCanSeeTableRecords([$a])->assertCanNotSeeTableRecords([$b, $c])
+        ->filterTable('manager', $boris->id)->assertCanSeeTableRecords([$b])->assertCanNotSeeTableRecords([$a, $c])
+        ->filterTable('manager', 'none')->assertCanSeeTableRecords([$c])->assertCanNotSeeTableRecords([$a, $b]);
+});

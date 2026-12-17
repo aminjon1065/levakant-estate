@@ -272,3 +272,20 @@ it('serves the client card and lists at the addresses Telegram and the menu use'
     expect([ClientResource::getNavigationGroup(), ClientResource::getNavigationSort()])->toBe(['Продажи', 10])
         ->and([LeadResource::getNavigationGroup(), LeadResource::getNavigationSort()])->toBe(['Продажи', 20]);
 });
+
+it('filters clients by the responsible manager: active, blocked and none', function () {
+    $this->actingAs(director());
+    $ivan = manager('Иван');
+    $boris = manager('Борис');
+    $boris->forceFill(['blocked_at' => now()])->save();
+    $a = clientWith('+992931234561', $ivan, 'А');
+    $b = clientWith('+992931234562', $boris, 'Б');
+    $c = clientWith('+992931234563', null, 'В');
+
+    livewire(ListClients::class)
+        ->filterTable('manager', $ivan->id)->assertCanSeeTableRecords([$a])->assertCanNotSeeTableRecords([$b, $c])
+        ->filterTable('manager', $boris->id)->assertCanSeeTableRecords([$b])->assertCanNotSeeTableRecords([$a, $c])
+        ->filterTable('manager', 'none')->assertCanSeeTableRecords([$c])->assertCanNotSeeTableRecords([$a, $b]);
+    expect(App\Filament\Resources\Clients\Tables\ManagerFilter::options())
+        ->toBe([$ivan->id => 'Иван', $boris->id => 'Борис (доступ закрыт)', 'none' => 'Без ответственного']);
+});

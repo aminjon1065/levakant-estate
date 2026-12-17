@@ -6,6 +6,7 @@ use App\Enums\LeadSource;
 use App\Enums\LeadStatus;
 use App\Enums\LeadType;
 use App\Filament\Resources\Clients\ClientResource;
+use App\Filament\Resources\Clients\Tables\ManagerFilter;
 use App\Filament\Resources\Leads\Actions\LeadActions;
 use App\Models\Lead;
 use App\Support\PhoneDisplay;
@@ -52,6 +53,7 @@ class LeadsTable
                     ->query(fn (Builder $query) => $query->whereHas('client', fn (Builder $c) => $c->where('manager_id', auth()->id()))),
                 Filter::make('unassigned')->label('Неназначенные')->toggle()
                     ->query(fn (Builder $query) => $query->whereHas('client', fn (Builder $c) => $c->whereNull('manager_id')->whereNull('erased_at'))),
+                ManagerFilter::make(viaClient: true),
             ])
             ->recordActions([
                 LeadActions::take(),
