@@ -193,7 +193,7 @@ class ClientEditor
     {
         $phones = [];
         foreach ($raw as $value) {
-            $phone = Phone::normalize((string) $value) ?? throw new ActionRefused('Укажите корректный номер телефона.');
+            $phone = Phone::normalize((string) $value) ?? throw new ActionRefused(Phone::HINT);
             if (in_array($phone, $phones, true)) {
                 throw new ActionRefused('Номер '.Phone::format($phone).' указан дважды.');
             }

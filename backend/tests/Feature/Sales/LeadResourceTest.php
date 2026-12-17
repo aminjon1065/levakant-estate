@@ -49,6 +49,12 @@ it('creates a manual lead with a WhatsApp code', function () {
     expect(Lead::latest('id')->first()->utm_source)->toBe('instagram');
 });
 
+it('asks for the country code in the manual lead form', function () {
+    livewire(CreateLead::class)->fillForm(['phone' => '916 123 45 67', 'type' => 'callback', 'source' => 'call'])
+        ->call('create')->assertHasFormErrors(['phone'])->assertSee('укажите его с кодом страны');
+    expect(Lead::count())->toBe(0);
+});
+
 it('lists the clicks of a WhatsApp code from the last 30 days, newest first', function () {
     $this->travelTo(Carbon::parse('2026-12-12 14:05'));
     $click = WaClick::create(['code' => 'R7K3', 'page' => '/kvartira/b6329/', 'utm_source' => 'instagram', 'created_at' => now()]);

@@ -56,10 +56,10 @@ class LeadForm
             TextInput::make('name')->label('Имя')->maxLength(100),
             TextInput::make('phone')->label('Телефон')->tel()->required()->maxLength(30)
                 ->placeholder('+992 93 123 45 67')
-                ->helperText('Номер Таджикистана можно вводить без +992.')
+                ->helperText('Номер Таджикистана можно вводить без +992, остальные — с кодом страны.')
                 ->rule(fn () => function (string $attribute, mixed $value, Closure $fail) {
                     if (Phone::normalize((string) $value) === null) {
-                        $fail('Укажите корректный номер телефона.');
+                        $fail(Phone::HINT);
                     }
                 }),
             Select::make('type')->label('Тип')->required()

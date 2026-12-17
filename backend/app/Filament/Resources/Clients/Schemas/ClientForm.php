@@ -51,7 +51,7 @@ class ClientForm
                 ->defaultItems(1)
                 ->reorderableWithButtons()
                 ->addActionLabel('Добавить номер')
-                ->helperText('Первый номер — основной. Номер Таджикистана можно вводить без +992.')
+                ->helperText('Первый номер — основной. Номер Таджикистана можно вводить без +992, остальные — с кодом страны.')
                 ->rule(fn () => function (string $attribute, mixed $value, Closure $fail) {
                     $phones = collect(is_array($value) ? $value : [])
                         ->map(fn ($item) => Phone::normalize((string) ($item['phone'] ?? '')))
@@ -74,7 +74,7 @@ class ClientForm
         return function (string $attribute, mixed $value, Closure $fail) use ($record) {
             $phone = Phone::normalize((string) $value);
             if ($phone === null) {
-                $fail('Укажите корректный номер телефона.');
+                $fail(Phone::HINT);
 
                 return;
             }

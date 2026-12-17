@@ -66,3 +66,8 @@ it('rejects a malformed click code', function () {
 it('answers 422, not a server error, for a phone that is not a string', function () use ($valid) {
     $this->postJson('/api/v1/leads', $valid(['phone' => ['a']]))->assertStatus(422)->assertJsonValidationErrors(['phone']);
 });
+
+it('accepts every number the site sends, always with «+»', function (string $phone) use ($valid) {
+    $this->postJson('/api/v1/leads', $valid(['phone' => $phone]))->assertCreated();
+    expect(\App\Models\Lead::latest('id')->first()->phone)->toBe($phone);
+})->with(['+992931234567', '+79161234567', '+77011234567', '+998901234567', '+905321234567', '+12025550123']);

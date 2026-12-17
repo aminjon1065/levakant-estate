@@ -61,6 +61,15 @@ it('refuses an invalid or repeated phone', function () {
     expect(Client::count())->toBe(0);
 });
 
+it('asks for the country code of a foreign number typed without «+»', function () {
+    $this->actingAs(manager());
+    livewire(CreateClient::class)->fillForm(['name' => 'Новый', 'phones' => [['phone' => '916 123 45 67']]])
+        ->call('create')->assertHasFormErrors()->assertSee('укажите его с кодом страны');
+    livewire(CreateClient::class)->fillForm(['name' => 'Новый', 'phones' => [['phone' => '8 916 123 45 67']]])
+        ->call('create')->assertHasNoFormErrors();
+    expect(Client::sole()->phones->pluck('phone')->all())->toBe(['+79161234567']);
+});
+
 it('creates a client for the manager with the first phone primary and journals the phones', function () {
     $m = manager();
     $this->actingAs($m);

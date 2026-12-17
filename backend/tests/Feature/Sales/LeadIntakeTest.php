@@ -45,3 +45,12 @@ it('keeps personal data out of the lead journal', function () {
     $json = Activity::forSubject($lead)->get()->toJson(JSON_UNESCAPED_UNICODE);
     expect($json)->not->toContain('Фарход')->not->toContain('931234567')->not->toContain('после 18:00');
 });
+
+it('refuses a manual lead with a number that has no country code', function () {
+    expect(fn () => app(LeadIntake::class)->manual(['phone' => '916 123 45 67', 'type' => LeadType::Callback,
+        'source' => LeadSource::Call], manager()))
+        ->toThrow(App\Exceptions\ActionRefused::class, 'укажите его с кодом страны');
+    $lead = app(LeadIntake::class)->manual(['phone' => '8 916 123 45 67', 'type' => LeadType::Callback,
+        'source' => LeadSource::Call], manager());
+    expect($lead->phone)->toBe('+79161234567');
+});

@@ -105,7 +105,7 @@ class LeadIntake
 
     private function phone(string $raw): string
     {
-        return Phone::normalize($raw) ?? throw new ActionRefused('Укажите корректный номер телефона.');
+        return Phone::normalize($raw) ?? throw new ActionRefused(Phone::HINT);
     }
 
     private function unit(array $data): ?Unit
