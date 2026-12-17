@@ -13,7 +13,16 @@ export interface Attribution {
 const EMPTY = (): Attribution => ({ utm: {}, referrer: '' });
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Сохранённая запись, если она цела и ей меньше 30 дней. */
+/** Обрезка по символам, а не по парам UTF-16: разорванная пара ломает JSON на сервере (422 на всю заявку). */
+export const cut = (v: string, n: number): string => Array.from(v).slice(0, n).join('');
+
+/** Одиночная половина пары UTF-16 (\p{Cs} с флагом u видит только непарные; без lookbehind — его нет в Safari до 16.4). */
+const broken = (v: string): boolean => /\p{Cs}/u.test(v);
+
+/** Целая непустая строка или пусто: значения, обрезанные раньше посреди пары, отбрасываются при чтении. */
+const clean = (v: unknown): string => (typeof v === 'string' && v && !broken(v) ? v : '');
+
+/** Сохранённая запись, если она цела и ей меньше 30 дней. Запись, от которой после чистки ничего не осталось, — как её нет. */
 function stored(now: number, store: Storage): Attribution | null {
   try {
     const raw = store.getItem(KEY);
@@ -22,8 +31,12 @@ function stored(now: number, store: Storage): Attribution | null {
     if (!isObj(v) || typeof v.t !== 'number' || now - v.t >= TTL || now < v.t) return null;
     if (!isObj(v.utm) || typeof v.referrer !== 'string') return null;
     const utm: Record<string, string> = {};
-    for (const k of UTM_KEYS) if (typeof v.utm[k] === 'string' && v.utm[k]) utm[k] = v.utm[k] as string;
-    return { utm, referrer: v.referrer };
+    for (const k of UTM_KEYS) {
+      const value = clean(v.utm[k]);
+      if (value) utm[k] = value;
+    }
+    const referrer = clean(v.referrer);
+    return referrer || Object.keys(utm).length ? { utm, referrer } : null;
   } catch {
     return null;
   }
@@ -33,7 +46,7 @@ function stored(now: number, store: Storage): Attribution | null {
 function external(referrer: string, url: URL): string {
   try {
     const r = new URL(referrer);
-    return /^https?:$/.test(r.protocol) && r.host !== url.host ? referrer.slice(0, 500) : '';
+    return /^https?:$/.test(r.protocol) && r.host !== url.host ? cut(referrer, 500) : '';
   } catch {
     return '';
   }
@@ -48,7 +61,7 @@ export function captureAttribution(url: URL, referrer: string, now: number, stor
   const utm: Record<string, string> = {};
   for (const k of UTM_KEYS) {
     const v = url.searchParams.get(k)?.trim();
-    if (v) utm[k] = v.slice(0, 100);
+    if (v) utm[k] = cut(v, 100);
   }
   const ref = external(referrer, url);
   if (!ref && !Object.keys(utm).length) return;

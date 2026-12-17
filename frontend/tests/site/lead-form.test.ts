@@ -186,3 +186,19 @@ describe('WhatsApp fallback', () => {
     expect(beacon.mock.calls[0][0]).toBe('https://crm.test/api/v1/wa-clicks');
   });
 });
+
+describe('buildPayload cuts by code points', () => {
+  const lone = /\p{Cs}/u;
+  it('never splits an emoji at the page, referrer or utm limit', () => {
+    const page = '/' + 'p'.repeat(253) + '😀' + 'tail';
+    const referrer = 'https://g.com/' + 'r'.repeat(485) + '😀' + 'tail';
+    const utm = 'u'.repeat(99) + '😀' + 'tail';
+    const p = buildPayload({ type: 'callback' }, { name: 'А', phone: '+79161234567' },
+      { utm: { utm_source: utm, utm_term: utm }, referrer }, {}, page);
+    expect(p.page).toBe('/' + 'p'.repeat(253) + '😀');
+    expect(p.referrer).toBe('https://g.com/' + 'r'.repeat(485) + '😀');
+    expect(p.utm_source).toBe('u'.repeat(99) + '😀');
+    expect(p.utm_term).toBe('u'.repeat(99) + '😀');
+    for (const v of Object.values(p)) if (typeof v === 'string') expect(lone.test(v)).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@ import { waLink } from '../lib/site';
 import { codeOf, formatLocal, fullPhone } from '../lib/phone';
 import { goal } from './analytics';
 import { codeSalesHref } from './wa-track';
-import { UTM_KEYS, analyticsIds, readAttribution, type Attribution } from './attribution';
+import { UTM_KEYS, analyticsIds, cut, readAttribution, type Attribution } from './attribution';
 
 export type LeadType = 'callback' | 'visit' | 'booking' | 'prices' | 'commercial';
 
@@ -50,9 +50,9 @@ export function buildPayload(
   if (ctx.layout) p.layout = ctx.layout;
   if (ctx.floor) p.floor = String(ctx.floor);
   if (ctx.type === 'visit' && fields.visitAt) p.visit_at = fields.visitAt;
-  p.page = page.slice(0, 255);
-  if (attr.referrer) p.referrer = attr.referrer.slice(0, 500);
-  for (const k of UTM_KEYS) if (attr.utm[k]) p[k] = attr.utm[k].slice(0, 100);
+  p.page = cut(page, 255);
+  if (attr.referrer) p.referrer = cut(attr.referrer, 500);
+  for (const k of UTM_KEYS) if (attr.utm[k]) p[k] = cut(attr.utm[k], 100);
   if (ids.ym_uid) p.ym_uid = ids.ym_uid;
   if (ids.ga_cid) p.ga_cid = ids.ga_cid;
   p.consent = true;

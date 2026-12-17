@@ -80,3 +80,33 @@ it('ignores missing and malformed analytics cookies', () => {
   expect(analyticsIds('a=1; _ga=GA1.2.123.456')).toEqual({ ga_cid: '123.456' });
   expect(analyticsIds('_ym_uid=abc; _ga=junk')).toEqual({});
 });
+
+// ——— обрезка по символам: разорванная пара UTF-16 ломает JSON на сервере ———
+const lone = /\p{Cs}/u;
+
+it('cuts utm and referrer by code points when an emoji sits at the limit', () => {
+  const store = new MemoryStorage();
+  const utm = 'a'.repeat(99) + '😀' + 'tail';
+  const host = 'https://google.com/';
+  const referrer = host + 'r'.repeat(499 - host.length) + '😀' + 'tail';
+  captureAttribution(new URL('https://x/?utm_source=' + encodeURIComponent(utm)), referrer, 0, store);
+  const a = readAttribution(0, store);
+  expect(a.utm.utm_source).toBe('a'.repeat(99) + '😀');
+  expect(a.referrer).toBe(host + 'r'.repeat(499 - host.length) + '😀');
+  expect(lone.test(store.getItem('lv:attr')!)).toBe(false);
+  expect(lone.test(JSON.parse(store.getItem('lv:attr')!).utm.utm_source)).toBe(false);
+});
+
+it('drops stored values with a broken surrogate pair, keeps the rest', () => {
+  const store = new MemoryStorage();
+  store.setItem('lv:attr', JSON.stringify({ utm: { utm_source: 'a\uD83D', utm_medium: 'cpc', utm_term: '\uDE00x' }, referrer: 'https://g.com/\uD83D', t: 0 }));
+  expect(readAttribution(day, store)).toEqual({ utm: { utm_medium: 'cpc' }, referrer: '' });
+});
+
+it('a record left empty after healing lets the next ad visit be captured', () => {
+  const store = new MemoryStorage();
+  store.setItem('lv:attr', JSON.stringify({ utm: { utm_source: 'a\uD83D' }, referrer: '', t: 0 }));
+  expect(readAttribution(day, store)).toEqual({ utm: {}, referrer: '' });
+  captureAttribution(new URL('https://x/?utm_source=google'), '', day, store);
+  expect(readAttribution(day, store)).toEqual({ utm: { utm_source: 'google' }, referrer: '' });
+});

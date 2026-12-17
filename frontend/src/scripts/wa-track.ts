@@ -2,7 +2,7 @@
 // уходит запись о клике (код, страница, квартира, UTM). Менеджер по коду из чата видит источник.
 // Текст сообщения на сервер не отправляется. Клик никогда не блокируется.
 
-import { UTM_KEYS, readAttribution } from './attribution';
+import { UTM_KEYS, cut, readAttribution } from './attribution';
 
 /** Без похожих знаков (0/O, 1/I/L, 5/S, 2/Z, 8/B) — код диктуют и переписывают вручную. */
 export const WA_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY34679';
@@ -26,9 +26,6 @@ export function withCode(href: string, code: string): string {
   const query = Array.from(params, ([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
   return `${base}?${query}${hash}`;
 }
-
-/** Обрезка по символам, а не по парам UTF-16: разорванная пара ломает JSON на сервере. */
-const cut = (v: string, n: number) => Array.from(v).slice(0, n).join('');
 
 export function clickPayload(code: string, link: Element, page: string, utm: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = { code, page: cut(page, 255) };
