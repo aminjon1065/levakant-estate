@@ -58,6 +58,8 @@ class SalesSweeper
             ->where('expires_at', '<=', now())
             ->whereNotNull('deposit_amount')
             ->whereNull('decide_notified_at')
+            // Пока сделка из брони на согласовании, бронь не снять (BookingService::assertNoPendingDeal) — спросим после решения по сделке.
+            ->whereDoesntHave('deals', fn ($q) => $q->where('status', DealStatus::Pending->value))
             ->get();
 
         foreach ($candidates as $booking) {

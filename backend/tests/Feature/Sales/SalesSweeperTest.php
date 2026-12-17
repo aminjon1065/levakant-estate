@@ -61,6 +61,23 @@ it('leaves a booking with a pending deal alone', function () {
     expect($b->fresh()->status)->toBe(BookingStatus::Active)->and($b->unit->fresh()->status)->toBe(UnitStatus::Reserved);
 });
 
+it('does not ask the director to decide a deposit booking while its deal is pending, and asks once it is rejected', function () {
+    $b = ($this->book)('5-07');
+    app(BookingService::class)->recordDeposit($b, 5000, now(), DepositMethod::Cash, $this->m);
+    $deal = app(DealService::class)->create(new DealInput(unit: $b->unit, buyerIds: [$this->client->id], primaryBuyerId: $this->client->id,
+        manager: $this->m, date: today(), kind: DealKind::Sale, payment: PaymentMethod::Full,
+        discountType: DiscountType::Amount, discountValue: 1000, booking: $b), $this->m);
+    $this->travel(8)->days();
+
+    expect(app(SalesSweeper::class)->run()['to_decide'])->toBe(0)
+        ->and($b->fresh()->decide_notified_at)->toBeNull();
+    Event::assertNotDispatched(BookingNeedsDecision::class);
+
+    app(DealService::class)->reject($deal, 'Скидка не согласована', director());
+    expect(app(SalesSweeper::class)->run()['to_decide'])->toBe(1);
+    Event::assertDispatchedTimes(BookingNeedsDecision::class, 1);
+});
+
 it('warns a day before the end, again after an extension', function () {
     $b = ($this->book)('5-07');
     $this->travel(6)->days();
